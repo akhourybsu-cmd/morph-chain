@@ -458,6 +458,7 @@ export interface GridGameState {
   isEnded?: boolean;
   isWin?: boolean;
   score?: number;
+  rngState?: number;
 }
 
 export const saveGridGameState = (state: GridGameState): void => {

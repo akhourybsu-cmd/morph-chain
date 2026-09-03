@@ -105,9 +105,9 @@ export const getDailyPuzzle = (wordLength: 4 | 5 = 4): Puzzle & { puzzleIndex: n
   
   // Launch date: October 6, 2025 (NY time) is Puzzle #1
   const launchDateNY = startOfDay(toZonedTime(new Date('2025-10-06T00:00:00'), timezone));
-  const daysSinceStart = differenceInDays(todayNY, launchDateNY);
-  const puzzleIndex = daysSinceStart % curatedPuzzles.length;
-  const candidatePuzzle = curatedPuzzles[puzzleIndex];
+  const daysSinceStart = Math.max(0, differenceInDays(todayNY, launchDateNY));
+  const rotationIndex = daysSinceStart % curatedPuzzles.length;
+  const candidatePuzzle = curatedPuzzles[rotationIndex];
   
   // Use pre-calculated minDist (fallback to runtime calculation if missing)
   const minDist = candidatePuzzle.minDist || 
@@ -115,7 +115,7 @@ export const getDailyPuzzle = (wordLength: 4 | 5 = 4): Puzzle & { puzzleIndex: n
     (wordLength === 4 ? 4 : 5);
   
   // Mark this puzzle as used
-  markPuzzleAsUsed(candidatePuzzle.start, candidatePuzzle.goal, puzzleIndex, today, wordLength);
+  markPuzzleAsUsed(candidatePuzzle.start, candidatePuzzle.goal, rotationIndex, today, wordLength);
   
   // Move cap formula: clamp(minDistance + 4, 10..14)
   const moveBonus = 4;
@@ -128,7 +128,8 @@ export const getDailyPuzzle = (wordLength: 4 | 5 = 4): Puzzle & { puzzleIndex: n
     wordLength,
     maxMoves,
     minDistance: minDist,
-    puzzleIndex,
+    // Daily sequence number; the puzzle list may rotate without resetting it.
+    puzzleIndex: daysSinceStart,
   };
 };
 
@@ -398,7 +399,7 @@ export const generateShareText = (
 
   // Format date as "October 6, 2025" in NY timezone
   const timezone = "America/New_York";
-  const formattedDate = formatInTimeZone(new Date(), timezone, 'MMMM d, yyyy');
+  const formattedDate = formatInTimeZone(new Date(`${date}T12:00:00`), timezone, 'MMMM d, yyyy');
 
   // Header line per spec
   const header = `Morph Chain #${puzzleIndex + 1} – ${formattedDate} (${wordLength}-letter)`;

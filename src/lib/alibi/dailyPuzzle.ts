@@ -35,16 +35,14 @@ import {
   checkTrivialElimination 
 } from './humanLogicSolver';
 import { countValidSolutions } from './constraintSolver';
+import { getEasternDateString } from '@/lib/dateUtils';
 
 // Stricter minimum deduction depth for challenging puzzles
 const MIN_ANSWER_DEDUCTION_DEPTH = 4;
 
 // Convert date string to numeric seed
 function dateToSeed(dateStr: string): number {
-  const date = new Date(dateStr);
-  const year = date.getFullYear();
-  const month = date.getMonth() + 1;
-  const day = date.getDate();
+  const [year, month, day] = dateStr.split('-').map(Number);
   // Create a unique seed for each date
   return year * 10000 + month * 100 + day;
 }
@@ -66,7 +64,7 @@ export function generateDailyPuzzle(dateStr: string): AlibiPuzzle {
   const index = getPuzzleIndex(dateStr);
   
   // V3.0: Determine difficulty from day of week
-  const puzzleDate = new Date(dateStr);
+  const puzzleDate = new Date(`${dateStr}T12:00:00`);
   const difficulty = getDifficultyForDate(puzzleDate);
   const difficultyRules = ALIBI_RULES.DIFFICULTY[difficulty];
 
@@ -260,8 +258,7 @@ export function generatePracticePuzzle(): AlibiPuzzle {
 }
 
 export function getTodayDateStr(): string {
-  const now = new Date();
-  return now.toISOString().split('T')[0];
+  return getEasternDateString();
 }
 
 export function loadDailyPuzzle(): AlibiPuzzle {

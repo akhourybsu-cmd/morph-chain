@@ -27,6 +27,7 @@ export function MeasuredPrestigeHeader({
             variant="ghost"
             size="icon"
             onClick={onMenuClick}
+            aria-label="Open menu"
             className="h-9 w-9 md:h-10 md:w-10 text-measured-text-secondary hover:text-measured-text-primary hover:bg-measured-card"
           >
             <Menu className="w-5 h-5" />

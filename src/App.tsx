@@ -3,47 +3,55 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { lazy, Suspense } from "react";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import GameSelector from "./pages/GameSelector";
-import Index from "./pages/Index";
-import ChainArchive from "./pages/ChainArchive";
-import NotFound from "./pages/NotFound";
-import Login from "./pages/Login";
-import SignUp from "./pages/SignUp";
-import TermsOfService from "./pages/TermsOfService";
-import MorphRush from "./pages/MorphRush";
-import GridArchive from "./pages/GridArchive";
-import MorphGrid from "./pages/MorphGrid";
-import MorphAlibi from "./pages/MorphAlibi";
-import Measured from "./pages/Measured";
-import AdminLayout from "./pages/admin/AdminLayout";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import PuzzleCenter from "./pages/admin/PuzzleCenter";
-import PuzzleVault from "./pages/admin/PuzzleVault";
-import PuzzleValidator from "./pages/admin/PuzzleValidator";
-import Dictionary from "./pages/admin/Dictionary";
-import WordFeedback from "./pages/admin/WordFeedback";
-import PlayerSessions from "./pages/admin/PlayerSessions";
-import Analytics from "./pages/admin/Analytics";
-import MorphArchive from "./pages/admin/MorphArchive";
-import MeasuredIntake from "./pages/admin/MeasuredIntake";
-import MeasuredFactBank from "./pages/admin/MeasuredFactBank";
-import MeasuredPuzzles from "./pages/admin/MeasuredPuzzles";
-import MeasuredReview from "./pages/admin/MeasuredReview";
-import MeasuredBatchReview from "./pages/admin/MeasuredBatchReview";
-import Rules from "./pages/Rules";
-import Kids from "./pages/Kids";
-import Press from "./pages/Press";
-import Privacy from "./pages/Privacy";
-import ProfilePage from "./pages/ProfilePage";
-import MorphCode from "./pages/MorphCode";
-import MorphClash from "./pages/MorphClash";
-import WhatsNew from "./pages/WhatsNew";
 import { useVersionCheck } from "./hooks/useVersionCheck";
 import { SnowfallOverlay } from "./components/seasonal/SnowfallOverlay";
 import { PageTransition } from "./components/PageTransition";
 
 const queryClient = new QueryClient();
+
+const Index = lazy(() => import("./pages/Index"));
+const ChainArchive = lazy(() => import("./pages/ChainArchive"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const Login = lazy(() => import("./pages/Login"));
+const SignUp = lazy(() => import("./pages/SignUp"));
+const TermsOfService = lazy(() => import("./pages/TermsOfService"));
+const MorphRush = lazy(() => import("./pages/MorphRush"));
+const GridArchive = lazy(() => import("./pages/GridArchive"));
+const MorphGrid = lazy(() => import("./pages/MorphGrid"));
+const MorphAlibi = lazy(() => import("./pages/MorphAlibi"));
+const Measured = lazy(() => import("./pages/Measured"));
+const AdminLayout = lazy(() => import("./pages/admin/AdminLayout"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const PuzzleCenter = lazy(() => import("./pages/admin/PuzzleCenter"));
+const PuzzleVault = lazy(() => import("./pages/admin/PuzzleVault"));
+const PuzzleValidator = lazy(() => import("./pages/admin/PuzzleValidator"));
+const Dictionary = lazy(() => import("./pages/admin/Dictionary"));
+const WordFeedback = lazy(() => import("./pages/admin/WordFeedback"));
+const PlayerSessions = lazy(() => import("./pages/admin/PlayerSessions"));
+const Analytics = lazy(() => import("./pages/admin/Analytics"));
+const MorphArchive = lazy(() => import("./pages/admin/MorphArchive"));
+const MeasuredIntake = lazy(() => import("./pages/admin/MeasuredIntake"));
+const MeasuredFactBank = lazy(() => import("./pages/admin/MeasuredFactBank"));
+const MeasuredPuzzles = lazy(() => import("./pages/admin/MeasuredPuzzles"));
+const MeasuredReview = lazy(() => import("./pages/admin/MeasuredReview"));
+const MeasuredBatchReview = lazy(() => import("./pages/admin/MeasuredBatchReview"));
+const Rules = lazy(() => import("./pages/Rules"));
+const Kids = lazy(() => import("./pages/Kids"));
+const Press = lazy(() => import("./pages/Press"));
+const Privacy = lazy(() => import("./pages/Privacy"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const MorphCode = lazy(() => import("./pages/MorphCode"));
+const MorphClash = lazy(() => import("./pages/MorphClash"));
+const WhatsNew = lazy(() => import("./pages/WhatsNew"));
+
+const RouteFallback = () => (
+  <div className="min-h-svh flex items-center justify-center bg-background text-muted-foreground">
+    Loading game…
+  </div>
+);
 
 const App = () => {
   useVersionCheck();
@@ -56,7 +64,8 @@ const App = () => {
           <Toaster />
           <Sonner />
           <BrowserRouter>
-            <Routes>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
               <Route path="/" element={<GameSelector />} />
               <Route path="/chain" element={<PageTransition><Index /></PageTransition>} />
               <Route path="/chain/archive" element={<PageTransition><ChainArchive /></PageTransition>} />
@@ -93,7 +102,8 @@ const App = () => {
                 <Route path="measured-batch" element={<MeasuredBatchReview />} />
               </Route>
               <Route path="*" element={<NotFound />} />
-            </Routes>
+              </Routes>
+            </Suspense>
           </BrowserRouter>
         </TooltipProvider>
       </ThemeProvider>

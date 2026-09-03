@@ -37,7 +37,7 @@ export const GridAchievementPopup = ({ achievementId, onComplete }: GridAchievem
         "shadow-xl",
         // Entry vs exit animation
         exiting
-          ? "transition-all duration-[360ms] ease-in opacity-0 -translate-y-3"
+          ? "transition-all duration-300 ease-in opacity-0 -translate-y-3"
           : "animate-achievement-slide-down",
       ].join(" ")}
       style={{

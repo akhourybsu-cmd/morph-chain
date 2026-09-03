@@ -6,8 +6,8 @@ import { SeededRandom } from '@/lib/grid/seededRNG';
 import { morphGrid, morphPowerRow } from '@/lib/grid/morphMechanics';
 import { calculateWordScore } from '@/lib/grid/scoring';
 import { isValidWord } from '@/lib/grid/dictionary';
-import { recordGridPlayStart, recordGridSubmit, recordGridWin, recordGridLoss, saveGridGameState, loadGridGameState, clearGridGameState, type SubmittedWord } from '@/lib/gridStorage';
-import { checkGridAchievements, saveGridAchievements, getGridAchievements, getNewGridAchievements, updateTieredProgress, loadTieredProgress, type GridAchievementContext } from '@/lib/gridAchievements';
+import { recordGridPlayStart, recordGridSubmit, recordCascadeUpgrade, recordGridWin, recordGridLoss, saveGridGameState, loadGridGameState, clearGridGameState, type SubmittedWord } from '@/lib/gridStorage';
+import { checkGridAchievements, saveGridAchievements, getGridAchievements, getNewGridAchievements, loadTieredProgress, type GridAchievementContext } from '@/lib/gridAchievements';
 import { upsertGridSession } from '@/integrations/supabase/gridSession';
 import { startActiveSession, updateSessionActivity, completeActiveSession } from '@/lib/activeSessionTracking';
 
@@ -88,6 +88,7 @@ export const useGridStore = create<GridState>((set, get) => ({
       // Check if saved game was already ended
       if (savedState.isEnded) {
         const rng = new SeededRandom(date + '-morph');
+        if (savedState.rngState !== undefined) rng.restoreState(savedState.rngState);
         
         set({
           grid: savedState.grid,
@@ -110,6 +111,7 @@ export const useGridStore = create<GridState>((set, get) => ({
 
       // Restore from saved state
       const rng = new SeededRandom(date + '-morph');
+      if (savedState.rngState !== undefined) rng.restoreState(savedState.rngState);
       set({
         grid: savedState.grid,
         selected: savedState.selected,
@@ -308,6 +310,9 @@ export const useGridStore = create<GridState>((set, get) => ({
     const usedPowerRow = selected.some(t => t.isPower);
     const stabilizedFreed = selected.filter(t => t.stabilized).length;
     recordGridSubmit(word, usedPowerRow, stabilizedFreed);
+    if (upgradedTileIds.length > 0) {
+      recordCascadeUpgrade(upgradedTileIds.length);
+    }
     
     const newMorphCount = morphCount + 1;
     const newStabilizationCount = countStabilized(morphedGrid);
@@ -343,32 +348,6 @@ export const useGridStore = create<GridState>((set, get) => ({
         saveGridAchievements(newAchievements);
       }
       
-      // Update tiered progress
-      if (isWin) {
-        updateTieredProgress({
-          grid_wins: tieredProgress.grid_wins + 1,
-          win_streak: tieredProgress.win_streak + 1,
-          max_win_streak: Math.max(tieredProgress.max_win_streak, tieredProgress.win_streak + 1),
-          total_words: tieredProgress.total_words + newSubmittedWords.length,
-          long_words: tieredProgress.long_words + newSubmittedWords.filter(w => w.word.length === 6).length,
-          epic_words: tieredProgress.epic_words + newSubmittedWords.filter(w => w.word.length >= 7).length,
-          cascade_upgrades: tieredProgress.cascade_upgrades + upgradedTileIds.length,
-          efficient_wins_15: tieredProgress.efficient_wins_15 + (newMoves <= 15 ? 1 : 0),
-          efficient_wins_12: tieredProgress.efficient_wins_12 + (newMoves <= 12 ? 1 : 0),
-          efficient_wins_10: tieredProgress.efficient_wins_10 + (newMoves <= 10 ? 1 : 0),
-          efficient_wins_8: tieredProgress.efficient_wins_8 + (newMoves <= 8 ? 1 : 0),
-          speed_wins_5min: tieredProgress.speed_wins_5min + (timeMs < 300000 ? 1 : 0),
-          speed_wins_3min: tieredProgress.speed_wins_3min + (timeMs < 180000 ? 1 : 0),
-          speed_wins_2min: tieredProgress.speed_wins_2min + (timeMs < 120000 ? 1 : 0),
-          speed_wins_90sec: tieredProgress.speed_wins_90sec + (timeMs < 90000 ? 1 : 0),
-        });
-      } else {
-        // Reset streak on loss
-        updateTieredProgress({
-          win_streak: 0,
-          total_words: tieredProgress.total_words + newSubmittedWords.length,
-        });
-      }
     }
     
     set({
@@ -411,6 +390,7 @@ export const useGridStore = create<GridState>((set, get) => ({
       isEnded: gameEnded,
       isWin: isWin,
       score: newScore,
+      rngState: rng.getState(),
     });
     
     // Record win or loss
@@ -443,23 +423,28 @@ export const useGridStore = create<GridState>((set, get) => ({
       });
     }
     
-    // Sync to backend for authenticated users
-    upsertGridSession({
-      date_local: state.dailySeed,
-      session_id: `${state.dailySeed}-${Date.now()}`,
-      moves: state.moves,
-      words_used: state.submittedWords.length,
-      time_to_complete_ms: timeToComplete,
-      completed: true,
-      won: isWin,
-    });
-    
-    // Complete active session tracking
-    completeActiveSession(
-      { gameType: 'grid', puzzleDate: state.dailySeed },
-      isWin,
-      state.moves
-    );
+    if (gameEnded) {
+      upsertGridSession({
+        date_local: state.dailySeed,
+        session_id: `${state.dailySeed}-${Date.now()}`,
+        moves: state.moves,
+        words_used: state.submittedWords.length,
+        time_to_complete_ms: timeToComplete,
+        completed: true,
+        won: isWin,
+      });
+
+      completeActiveSession(
+        { gameType: 'grid', puzzleDate: state.dailySeed },
+        isWin,
+        state.moves
+      );
+    } else {
+      updateSessionActivity(
+        { gameType: 'grid', puzzleDate: state.dailySeed },
+        { movesCount: state.moves }
+      );
+    }
     
     return true;
   },

@@ -1,6 +1,16 @@
 import { useState, useEffect } from 'react';
 
 const DEVICE_TOKEN_KEY = 'morph_device_token';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function getOrCreateDeviceToken(): string {
+  let token = localStorage.getItem(DEVICE_TOKEN_KEY);
+  if (!token || !UUID_PATTERN.test(token)) {
+    token = crypto.randomUUID();
+    localStorage.setItem(DEVICE_TOKEN_KEY, token);
+  }
+  return token;
+}
 
 /**
  * Generates or retrieves a persistent anonymous device token
@@ -10,15 +20,7 @@ export function useDeviceToken(): string {
   const [token, setToken] = useState<string>('');
 
   useEffect(() => {
-    let storedToken = localStorage.getItem(DEVICE_TOKEN_KEY);
-    
-    if (!storedToken) {
-      // Generate a new anonymous token
-      storedToken = `${Date.now()}_${Math.random().toString(36).substr(2, 12)}`;
-      localStorage.setItem(DEVICE_TOKEN_KEY, storedToken);
-    }
-    
-    setToken(storedToken);
+    setToken(getOrCreateDeviceToken());
   }, []);
 
   return token;
@@ -28,12 +30,5 @@ export function useDeviceToken(): string {
  * Get device token synchronously (for non-hook contexts)
  */
 export function getDeviceToken(): string {
-  let token = localStorage.getItem(DEVICE_TOKEN_KEY);
-  
-  if (!token) {
-    token = `${Date.now()}_${Math.random().toString(36).substr(2, 12)}`;
-    localStorage.setItem(DEVICE_TOKEN_KEY, token);
-  }
-  
-  return token;
+  return getOrCreateDeviceToken();
 }

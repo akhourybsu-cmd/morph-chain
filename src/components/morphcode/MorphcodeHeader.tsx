@@ -38,6 +38,7 @@ export const MorphcodeHeader = ({ matchActive, roundInfo }: MorphcodeHeaderProps
               variant="ghost"
               size="icon"
               onClick={() => setMenuOpen(true)}
+              aria-label="Open menu"
               className="h-8 w-8 md:h-10 md:w-10 text-[hsl(var(--code-text-secondary))] hover:text-[hsl(var(--code-text-primary))] hover:bg-[hsl(var(--code-pill-bg))]"
             >
               <Menu className="w-4 h-4 md:w-5 md:h-5" />
@@ -64,6 +65,7 @@ export const MorphcodeHeader = ({ matchActive, roundInfo }: MorphcodeHeaderProps
               variant="ghost"
               size="icon"
               onClick={handleToggleSound}
+              aria-label={soundOn ? "Mute sounds" : "Enable sounds"}
               className="h-8 w-8 md:h-10 md:w-10 text-[hsl(var(--code-text-secondary))] hover:text-[hsl(var(--code-text-primary))] hover:bg-[hsl(var(--code-pill-bg))]"
             >
               {soundOn
@@ -75,6 +77,7 @@ export const MorphcodeHeader = ({ matchActive, roundInfo }: MorphcodeHeaderProps
               variant="ghost"
               size="icon"
               onClick={() => setHowToPlayOpen(true)}
+              aria-label="How to play"
               className="h-8 w-8 md:h-10 md:w-10 text-[hsl(var(--code-text-secondary))] hover:text-[hsl(var(--code-text-primary))] hover:bg-[hsl(var(--code-pill-bg))]"
             >
               <HelpCircle className="w-4 h-4 md:w-5 md:h-5" />

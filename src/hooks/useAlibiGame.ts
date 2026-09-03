@@ -158,17 +158,14 @@ export function useAlibiGame({ mode }: UseAlibiGameOptions) {
           newState = 'unknown';
       }
 
-      // Record move for undo
-      setMoveHistory(history => [...history, {
-        grid,
+      const newGrids = { ...prev };
+      const newCells = { ...prev[grid].cells };
+      const changes: NonNullable<AlibiGameState['moveHistory'][number]['changes']> = [{
         row,
         col,
         prevState: currentState,
         newState,
-      }]);
-
-      const newGrids = { ...prev };
-      const newCells = { ...prev[grid].cells };
+      }];
       newCells[row] = { ...newCells[row], [col]: newState };
       
       // Auto-deduction when confirming
@@ -176,6 +173,7 @@ export function useAlibiGame({ mode }: UseAlibiGameOptions) {
         // Rule out all other cells in the same row
         for (const c of prev[grid].cols) {
           if (c !== col && newCells[row][c] !== 'confirmed') {
+            changes.push({ row, col: c, prevState: newCells[row][c], newState: 'ruled_out' });
             newCells[row][c] = 'ruled_out';
           }
         }
@@ -184,6 +182,7 @@ export function useAlibiGame({ mode }: UseAlibiGameOptions) {
           if (r !== row) {
             if (!newCells[r]) newCells[r] = {};
             if (newCells[r][col] !== 'confirmed') {
+              changes.push({ row: r, col, prevState: newCells[r][col], newState: 'ruled_out' });
               newCells[r][col] = 'ruled_out';
             }
           }
@@ -194,6 +193,15 @@ export function useAlibiGame({ mode }: UseAlibiGameOptions) {
         ...prev[grid],
         cells: newCells,
       };
+
+      setMoveHistory(history => [...history, {
+        grid,
+        row,
+        col,
+        prevState: currentState,
+        newState,
+        changes,
+      }]);
 
       return newGrids;
     });
@@ -230,10 +238,18 @@ export function useAlibiGame({ mode }: UseAlibiGameOptions) {
       
       const newGrids = { ...prev };
       const newCells = { ...prev[lastMove.grid].cells };
-      newCells[lastMove.row] = { 
-        ...newCells[lastMove.row], 
-        [lastMove.col]: lastMove.prevState 
-      };
+      const changes = lastMove.changes ?? [{
+        row: lastMove.row,
+        col: lastMove.col,
+        prevState: lastMove.prevState,
+        newState: lastMove.newState,
+      }];
+      for (const change of changes) {
+        newCells[change.row] = {
+          ...newCells[change.row],
+          [change.col]: change.prevState,
+        };
+      }
       
       newGrids[lastMove.grid] = {
         ...prev[lastMove.grid],

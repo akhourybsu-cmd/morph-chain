@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { getDailyPuzzle } from "@/lib/gameLogic";
+import { getDailySequenceNumber } from "@/lib/dateUtils";
 import { formatInTimeZone } from "date-fns-tz";
 import { Facebook, Instagram, Linkedin, MessageSquare, Share2, Link2, Grid3X3, Menu, ChevronRight, User, Snowflake, Gift, Swords, Shield, Play } from "lucide-react";
 import { toast } from "sonner";
@@ -46,7 +46,7 @@ const gameRoutes: Record<GameId, string> = {
 
 const GameSelector = () => {
   const navigate = useNavigate();
-  const puzzle = getDailyPuzzle(4);
+  const puzzleNumber = getDailySequenceNumber('2025-10-06');
   const [menuOpen, setMenuOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [selectedGame, setSelectedGame] = useState<GameId | null>(null);
@@ -108,6 +108,7 @@ const GameSelector = () => {
         <div className="flex items-center gap-1">
           <button 
             onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
             className="p-1.5 rounded-lg transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           >
             <Menu 
@@ -120,6 +121,7 @@ const GameSelector = () => {
         <div className="flex-1" /> {/* Center spacer */}
         <button 
           onClick={() => navigate(isLoggedIn ? '/profile' : '/login')}
+          aria-label={isLoggedIn ? 'My Account' : 'Sign In'}
           className="p-1.5 rounded-lg transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           title={isLoggedIn ? 'My Account' : 'Sign In'}
         >
@@ -198,7 +200,7 @@ const GameSelector = () => {
             className="text-xs mt-2 flex items-center justify-center gap-2 flex-wrap"
             style={{ color: 'hsl(var(--home-text-muted))' }}
           >
-            <span>{formattedDate} · Puzzle #{puzzle.puzzleIndex}</span>
+            <span>{formattedDate} · Puzzle #{puzzleNumber}</span>
             <LivePlayerCount />
           </p>
         </div>
@@ -283,7 +285,7 @@ const GameSelector = () => {
           className="container mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-4 text-sm"
           style={{ color: 'hsl(var(--home-text-muted))' }}
         >
-          <span>© 2025 Morph Games</span>
+          <span>© {new Date().getFullYear()} Morph Games</span>
           <div className="flex gap-4">
             <button 
               onClick={() => navigate('/rules')} 
@@ -330,8 +332,17 @@ const GameCard = ({ id, icon: Icon, name, description, accent, selected, onSelec
   const gameWord = name.replace('Morph ', '');
   
   return (
-    <button
+    <div
+      role="button"
+      tabIndex={0}
+      aria-pressed={selected}
       onClick={() => onSelect(id)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onSelect(id);
+        }
+      }}
       className={`w-full rounded-xl text-left transition-all duration-200 group overflow-hidden relative ${christmas ? 'animate-christmas-card-glow' : ''}`}
       style={{ 
         background: 'hsl(var(--home-card-bg))',
@@ -445,7 +456,7 @@ const GameCard = ({ id, icon: Icon, name, description, accent, selected, onSelec
           )}
         </div>
       </div>
-    </button>
+    </div>
   );
 };
 

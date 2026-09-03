@@ -5,7 +5,9 @@
  * Uses the Tournament Word List 2006, the official U.S. Scrabble dictionary.
  */
 
-import twl06Content from './twl06.txt?raw';
+// Chain and Rush only accept four- and five-letter words. Bundling the full
+// 178,000-word source made every game load 1.7 MB of unused dictionary data.
+import twl06Content from './chainWords.txt?raw';
 
 // Cached word sets by length
 let wordsByLength: Map<number, Set<string>> | null = null;

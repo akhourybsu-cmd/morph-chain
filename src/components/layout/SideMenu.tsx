@@ -55,6 +55,7 @@ export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void
           </h2>
           <button 
             onClick={onClose} 
+            aria-label="Close menu"
             className="p-2 rounded-lg transition-colors"
             style={{ color: 'hsl(var(--home-text-muted))' }}
             onMouseEnter={(e) => e.currentTarget.style.background = 'hsl(var(--home-divider))'}

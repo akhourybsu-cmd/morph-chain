@@ -170,6 +170,12 @@ export interface AlibiGameState {
     col: string;
     prevState: CellState;
     newState: CellState;
+    changes?: Array<{
+      row: string;
+      col: string;
+      prevState: CellState;
+      newState: CellState;
+    }>;
   }>;
 }
 

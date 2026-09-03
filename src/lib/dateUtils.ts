@@ -15,6 +15,19 @@ export function getEasternDateString(): string {
 }
 
 /**
+ * Return a one-based daily sequence number without importing a game's assets
+ * or puzzle dictionaries. Date-only UTC arithmetic avoids DST drift.
+ */
+export function getDailySequenceNumber(launchDate: string, date = getEasternDateString()): number {
+  const [launchYear, launchMonth, launchDay] = launchDate.split('-').map(Number);
+  const [year, month, day] = date.split('-').map(Number);
+  const launch = Date.UTC(launchYear, launchMonth - 1, launchDay);
+  const current = Date.UTC(year, month - 1, day);
+  const days = Math.floor((current - launch) / (24 * 60 * 60 * 1000));
+  return Math.max(1, days + 1);
+}
+
+/**
  * Get yesterday's date string from a given date string
  */
 export function getYesterday(dateStr: string): string {

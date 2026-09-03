@@ -44,6 +44,7 @@ export const GridMenuSheet = () => {
         <Button 
           variant="ghost" 
           size="icon" 
+          aria-label="Open menu"
           className="h-9 w-9 sm:h-10 sm:w-10 text-[hsl(var(--grid-text-secondary))] hover:text-[hsl(var(--grid-text-primary))] hover:bg-[hsl(var(--grid-pill-bg))]"
         >
           <Menu className="w-5 h-5" />

@@ -16,6 +16,11 @@ interface SessionUpdate {
   won?: boolean;
 }
 
+const normalizedScope = (params: SessionParams) => ({
+  wordLength: params.wordLength ?? 0,
+  mode: params.mode ?? '',
+});
+
 /**
  * Start or update an active session
  * Works for both guests and authenticated users
@@ -23,6 +28,7 @@ interface SessionUpdate {
 export async function startActiveSession(params: SessionParams): Promise<void> {
   const deviceToken = getDeviceToken();
   const { data: { user } } = await supabase.auth.getUser();
+  const scope = normalizedScope(params);
 
   try {
     const { error } = await supabase
@@ -31,8 +37,8 @@ export async function startActiveSession(params: SessionParams): Promise<void> {
         device_token: deviceToken,
         game_type: params.gameType,
         puzzle_date: params.puzzleDate,
-        word_length: params.wordLength || null,
-        mode: params.mode || null,
+        word_length: scope.wordLength,
+        mode: scope.mode,
         user_id: user?.id || null,
         last_activity_at: new Date().toISOString(),
       }, {
@@ -53,6 +59,7 @@ export async function startActiveSession(params: SessionParams): Promise<void> {
  */
 export async function updateSessionActivity(params: SessionParams, update?: SessionUpdate): Promise<void> {
   const deviceToken = getDeviceToken();
+  const scope = normalizedScope(params);
 
   try {
     const updateData: Record<string, unknown> = {
@@ -69,19 +76,14 @@ export async function updateSessionActivity(params: SessionParams, update?: Sess
       updateData.won = update.won;
     }
 
-    let query = supabase
+    const query = supabase
       .from('active_sessions')
       .update(updateData)
       .eq('device_token', deviceToken)
       .eq('game_type', params.gameType)
-      .eq('puzzle_date', params.puzzleDate);
-
-    if (params.wordLength) {
-      query = query.eq('word_length', params.wordLength);
-    }
-    if (params.mode) {
-      query = query.eq('mode', params.mode);
-    }
+      .eq('puzzle_date', params.puzzleDate)
+      .eq('word_length', scope.wordLength)
+      .eq('mode', scope.mode);
 
     const { error } = await query;
 

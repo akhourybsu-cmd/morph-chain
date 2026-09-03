@@ -174,7 +174,7 @@ export const getRushDailyPuzzle = (): {
     "LATE", "HIGH", "HARD", "GOOD", "HELP", "OPEN", "LEAD", "READ"
   ];
   
-  const startWord = startWords[puzzleNumber % startWords.length];
+  const startWord = startWords[(puzzleNumber - 1) % startWords.length];
   
   return {
     date: today,
@@ -200,7 +200,7 @@ morphchaingame.com`;
   }
   
   const timezone = "America/New_York";
-  const formattedDate = formatInTimeZone(new Date(), timezone, 'MMMM d, yyyy');
+  const formattedDate = formatInTimeZone(new Date(`${date}T12:00:00`), timezone, 'MMMM d, yyyy');
   
   return `Morph Rush #${puzzleNumber} - ${formattedDate}
 🏆 ${score.toLocaleString()} points | ${wordsCount} words

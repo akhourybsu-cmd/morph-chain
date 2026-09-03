@@ -31,6 +31,7 @@ export const ChainPrestigeHeader = ({
             variant="ghost"
             size="icon"
             onClick={onOpenMenu}
+            aria-label="Open menu"
             className="h-9 w-9 md:h-10 md:w-10 text-[hsl(var(--chain-text-secondary))] hover:text-[hsl(var(--chain-text-primary))] hover:bg-[hsl(var(--chain-pill-bg))]"
           >
             <Menu className="w-5 h-5" />

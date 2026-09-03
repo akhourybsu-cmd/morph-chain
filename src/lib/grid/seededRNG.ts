@@ -31,4 +31,14 @@ export class SeededRandom {
   choice<T>(array: T[]): T {
     return array[this.nextInt(0, array.length)];
   }
+
+  getState(): number {
+    return this.seed;
+  }
+
+  restoreState(state: number): void {
+    if (Number.isInteger(state) && state >= 0 && state < 233280) {
+      this.seed = state;
+    }
+  }
 }

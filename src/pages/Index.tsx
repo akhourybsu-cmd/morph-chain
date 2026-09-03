@@ -122,6 +122,8 @@ const Index = () => {
   const [settings, setSettings] = useState(loadSettings());
   const [stats, setStats] = useState(loadStats());
   const [invalidGuessCount, setInvalidGuessCount] = useState(0);
+  const gameSnapshotRef = useRef({ moves, puzzle, isPractice });
+  gameSnapshotRef.current = { moves, puzzle, isPractice };
 
   // Initialize audio on first interaction
   useEffect(() => {
@@ -209,28 +211,29 @@ const Index = () => {
     getDailyPuzzleAsync(selectedLength)
       .then(vaultPuzzle => {
         if (cancelled) return;
-        setPuzzle(prev => {
-          // If vault returned the same puzzle, nothing to do
-          if (
-            vaultPuzzle.startWord === prev.startWord &&
-            vaultPuzzle.goalWord === prev.goalWord
-          ) return prev;
+        const snapshot = gameSnapshotRef.current;
+        const isSamePuzzle =
+          vaultPuzzle.startWord === snapshot.puzzle.startWord &&
+          vaultPuzzle.goalWord === snapshot.puzzle.goalWord;
+        const savedState = loadGameState(selectedLength);
+        const hasCurrentProgress = snapshot.moves.length > 0 ||
+          savedState?.moves?.[0]?.from === snapshot.puzzle.startWord;
 
-          // Vault has a different puzzle — only switch if the player hasn't
-          // started (or their saved state doesn't match the current puzzle)
-          const savedState = loadGameState(selectedLength);
-          const savedMatchesCurated =
-            savedState?.moves?.[0]?.from === prev.startWord;
-
-          if (savedMatchesCurated) {
-            // Player has progress on the curated puzzle — leave them alone
-            return prev;
-          }
-
-          // Safe to switch; pre-warm BFS for the new goal
+        // Keep every puzzle-dependent value synchronized. Updating only the
+        // visible start/goal leaves the active word on the previous puzzle.
+        if (!isSamePuzzle && !snapshot.isPractice && !hasCurrentProgress) {
           precomputePuzzleDistances(vaultPuzzle.goalWord, selectedLength);
-          return vaultPuzzle;
-        });
+          setPuzzle(vaultPuzzle);
+          setCurrentWord(vaultPuzzle.startWord);
+          setUsedWords(new Set([vaultPuzzle.startWord]));
+          setMoves([]);
+          setCurrentInput("");
+          setError("");
+          setGameCompleted(false);
+          setGameWon(false);
+          setDoubleSwapUsed(false);
+          setConsecutiveSingleSwaps(0);
+        }
       })
       .catch(() => { /* vault unavailable — curated fallback already showing */ });
 

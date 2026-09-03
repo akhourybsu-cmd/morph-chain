@@ -197,10 +197,9 @@ const MorphRush = () => {
       
       if (newTime === 0 && !prev.isFinished) {
         if (audioSettings.soundEnabled) playGameEnd();
-        updateRushStats(prev.score, prev.words.length, prev.multiplierMax, hardMode);
-        
         const finalBonuses = calculateEndBonuses(prev.words, prev.invalidCount);
         const finalScoreWithBonuses = prev.score + finalBonuses.total;
+        updateRushStats(finalScoreWithBonuses, prev.words.length, prev.multiplierMax, hardMode, mode === 'daily');
         
         // Check final achievements at game end
         checkAndQueueAchievements(prev.words, prev.invalidCount, 0, finalScoreWithBonuses, achievementProgress, true);

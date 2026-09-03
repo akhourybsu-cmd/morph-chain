@@ -1,5 +1,5 @@
 import { AlibiGameState, AlibiStats, GridState, GridType, CellState } from './types';
-import { isConsecutiveDay, getEasternDateString } from '@/lib/dateUtils';
+import { isConsecutiveDay } from '@/lib/dateUtils';
 import { PUZZLE_GENERATION_VERSION } from './dailyPuzzle';
 
 const STORAGE_KEYS = {
@@ -127,7 +127,7 @@ export function updateStatsAfterGame(
   // isConsecutiveDay and getEasternDateString imported at top
   
   const stats = loadStats();
-  const today = getEasternDateString();
+  const today = dateStr;
   
   stats.gamesPlayed++;
   
