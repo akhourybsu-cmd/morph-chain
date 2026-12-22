@@ -1,13 +1,15 @@
 import {
-  calculateDistance, distancesTo, isOneLetterDifferent, isTwoLettersDifferent,
-  isValidWord, neighbors, type ChainPuzzle, VALID_WORDS_5,
+  calculateDistance, isOneLetterDifferent, isTwoLettersDifferent, isValidWord, type ChainPuzzle,
 } from "../gameLogic";
+import { chainRoute, diamondTarget } from "./route";
 import type { GameState } from "../storage";
 
 export type ChainRound = GameState & {
   hard: boolean;
   startTime: number;
+  baseline: number;
   hintsUsed: number;
+  revealsUsed: number;
   goal: string;
 };
 
@@ -41,13 +43,13 @@ export function advanceChain(puzzle: ChainPuzzle, round: ChainRound, to: string,
   const from = currentWord(puzzle, round);
   const moves = [...round.moves, { from, to, timestamp }];
   const won = to === puzzle.goalWord;
-  return { ...round, moves, won, completed: won || moves.length === puzzle.maxMoves, hintedAt: undefined };
+  return { ...round, moves, won, completed: won || moves.length === puzzle.maxMoves, hintedAt: undefined, revealedAt: undefined };
 }
 
 export function openChain(puzzle: ChainPuzzle, hard: boolean, saved?: GameState | null, now = Date.now()): ChainRound {
   const fresh: ChainRound = {
     hard, date: puzzle.date, wordLength: puzzle.wordLength, goal: puzzle.goalWord, puzzleIndex: puzzle.puzzleIndex,
-    moves: [], hintsUsed: 0, startTime: now, completed: false, won: false,
+    baseline: diamondTarget(puzzle, hard), moves: [], hintsUsed: 0, revealsUsed: 0, startTime: now, completed: false, won: false,
   };
   if (!saved || saved.date !== puzzle.date || saved.wordLength !== puzzle.wordLength ||
       (saved.goal && saved.goal !== puzzle.goalWord) || !Array.isArray(saved.moves)) return fresh;
@@ -59,42 +61,35 @@ export function openChain(puzzle: ChainPuzzle, hard: boolean, saved?: GameState 
     if (!next) return fresh;
     restored = next;
   }
+  const legacyHints = saved.revealsUsed === undefined;
   return {
-    ...restored, startTime: saved.startTime ?? now, hintsUsed: saved.hintsUsed ?? 0,
-    hintedAt: saved.hintedAt, awards: saved.awards,
+    ...restored, startTime: saved.startTime ?? now,
+    // Preserve past awards and credit the full-word hints from earlier rounds.
+    baseline: restored.completed && saved.baseline ? saved.baseline : diamondTarget(puzzle, restored.hard),
+    hintsUsed: saved.hintsUsed ?? 0, revealsUsed: saved.revealsUsed ?? saved.hintsUsed ?? 0,
+    hintedAt: saved.hintedAt, revealedAt: legacyHints ? saved.hintedAt : saved.revealedAt, awards: saved.awards,
   };
 }
 
-// Search from the goal, excluding the entire played chain. Prefer a familiar
-// shortest route. An earned double swap can also escape a single-swap trap.
+export const NUDGES = 3;
+
 export function nextHint(puzzle: ChainPuzzle, round: ChainRound) {
   if (round.completed) return null;
-  const current = currentWord(puzzle, round);
-  const remaining = puzzle.maxMoves - round.moves.length;
-  const blocked = new Set([puzzle.startWord, ...round.moves.map(m => m.to)]);
-  const bound = round.hard ? Math.min(remaining, calculateDistance(current, round.goal)) : remaining;
-  const single = neighbors(current);
-  const doubles = swapState(round).ready
-    ? Array.from(VALID_WORDS_5).filter(w => isTwoLettersDifferent(current, w))
-    : [];
-  let best: string | null = null;
-  let distance = bound;
-  for (const common of [true, false]) {
-    const map = distancesTo(round.goal, blocked, common);
-    for (const word of [...single, ...doubles]) {
-      const d = map.get(word);
-      if (d !== undefined && d < distance && !chainError(puzzle, round, word)) {
-        // Hard mode requires every remaining step to strictly reduce distance.
-        if (round.hard && d !== calculateDistance(word, round.goal)) continue;
-        distance = d;
-        best = word;
-      }
-    }
+  return chainRoute(puzzle, [puzzle.startWord, ...round.moves.map(m => m.to)], round.hard)?.[0] ?? null;
+}
+
+// A reveal is the second stage of the same nudge, even on the last allowance.
+export function askForHelp(puzzle: ChainPuzzle, round: ChainRound, practice: boolean): ChainRound {
+  const word = currentWord(puzzle, round);
+  if (round.revealedAt === word || !nextHint(puzzle, round)) return round;
+  if (round.hintedAt === word) {
+    return { ...round, revealedAt: word, revealsUsed: round.revealsUsed + 1 };
   }
-  return best;
+  if (!practice && round.hintsUsed >= NUDGES) return round;
+  return { ...round, hintedAt: word, hintsUsed: round.hintsUsed + 1 };
 }
 
 export function undoChain(round: ChainRound): ChainRound {
   if (round.completed || !round.moves.length) return round;
-  return { ...round, moves: round.moves.slice(0, -1), hintedAt: undefined };
+  return { ...round, moves: round.moves.slice(0, -1), hintedAt: undefined, revealedAt: undefined };
 }

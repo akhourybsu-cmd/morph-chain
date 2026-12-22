@@ -35,36 +35,43 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   // === PERFORMANCE ACHIEVEMENTS ===
   par_buster: {
     id: 'par_buster',
-    title: 'Par Buster',
-    description: 'Solve a puzzle under par',
+    title: 'Short and Sweet',
+    description: 'Solve a puzzle within one move of Diamond',
     icon: '⭐',
-    flavorText: 'Below par excellence!',
+    flavorText: 'Every move counts!',
+  },
+  unassisted: {
+    id: 'unassisted',
+    title: 'On Your Own',
+    description: 'Solve a chain without a nudge or reveal',
+    icon: '✨',
+    flavorText: 'Every link was yours!',
   },
   perfect_solve: {
     id: 'perfect_solve',
-    title: 'Perfect Solve',
-    description: 'Match or beat the shortest single-swap route',
+    title: 'Diamond Chain',
+    description: 'Find a shortest route with the available swaps',
     icon: '💎',
     flavorText: 'Optimal path found!',
   },
   double_perfect: {
     id: 'double_perfect',
     title: 'Double Diamond',
-    description: 'Get a perfect solve on both 4L and 5L on the same day',
+    description: 'Earn a Diamond on both lengths on the same day',
     icon: '💎💎',
     flavorText: 'Twice the perfection!',
   },
   three_under_par: {
     id: 'three_under_par',
     title: 'Birdie Master',
-    description: 'Solve 3 puzzles under par',
+    description: 'Solve 3 puzzles within one move of Diamond',
     icon: '🐦',
     flavorText: 'Consistently excellent!',
   },
   ten_under_par: {
     id: 'ten_under_par',
     title: 'Eagle Eye',
-    description: 'Solve 10 puzzles under par',
+    description: 'Solve 10 puzzles within one move of Diamond',
     icon: '🦅',
     flavorText: 'A true pathfinder!',
   },
@@ -218,8 +225,8 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   },
   daily_sweep: {
     id: 'daily_sweep',
-    title: 'Daily Sweep',
-    description: 'Win both lengths under par on the same day',
+    title: 'Chain Sweep',
+    description: 'Finish both lengths within one move of Diamond on the same day',
     icon: '🧹',
     flavorText: 'Clean sweep!',
   },
@@ -270,7 +277,7 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   hard_mode_perfect: {
     id: 'hard_mode_perfect',
     title: 'Hard Mode Diamond',
-    description: 'Get a perfect solve in Hard Mode',
+    description: 'Earn a Diamond in Hard mode',
     icon: '💠',
     flavorText: 'Flawless under pressure!',
   },
@@ -378,6 +385,7 @@ export interface ChainAchievementContext {
   totalWins: number;
   wordLength: 4 | 5;
   wonBothToday: boolean;
+  unassisted?: boolean;
   bothUnderPar?: boolean;
   bothHard?: boolean;
   timeElapsedSeconds: number;
@@ -418,6 +426,7 @@ export const checkChainAchievements = (context: ChainAchievementContext): string
   }
 
   // === PERFORMANCE ===
+  if (context.unassisted) earned.push('unassisted');
   const par = context.minDistance + 2;
   if (context.movesUsed < par) {
     earned.push('par_buster');

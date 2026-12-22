@@ -49,6 +49,8 @@ export interface GameState {
   startTime?: number;
   hintsUsed?: number;
   hintedAt?: string;
+  revealsUsed?: number;
+  revealedAt?: string;
   hard?: boolean;
   goal?: string;
   puzzleIndex?: number;

@@ -1,23 +1,27 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, Delete, Flag, Gem, Lightbulb,
-  Link2, RotateCcw, Target, Undo2, Zap,
+  ArrowRight, Check, ChevronRight, CircleHelp, Delete, Eye, Flag, Gem, Lightbulb,
+  Link2, RotateCcw, Shuffle, Undo2, Zap,
 } from "lucide-react";
-import { NextDaily, Result, RoundTitle, type PlayProps } from "@/components/play/Club";
-import { getPracticePuzzle, puzzleForDay, calculateDistance, getHints, type ChainLength, type ChainPuzzle } from "@/lib/gameLogic";
-import { advanceChain, chainError, currentWord, nextHint, openChain, swapState, undoChain, type ChainRound } from "@/lib/chain/round";
+import { NextDaily, Result, type PlayProps } from "@/components/play/Club";
+import { getPracticePuzzle, puzzleForDay, getHints, type ChainLength, type ChainPuzzle } from "@/lib/gameLogic";
+import { ChainHistory, ChainTrail } from "@/components/play/ChainTrail";
+import { chainRoute, diamondTarget } from "@/lib/chain/route";
+import { advanceChain, askForHelp, chainError, currentWord, NUDGES, openChain, swapState, undoChain, type ChainRound } from "@/lib/chain/round";
 import { playKeyPress, playMorphError, playMorphSuccess, playWin, playLose } from "@/lib/chain/audioManager";
 import { loadGameState, loadSettings, saveSettings, type GameState } from "@/lib/storage";
 import { readLocal, recordChain, saveLocal } from "@/lib/records";
 
 const keyboard = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
-const practiceKey = (length: number) => "morph.practice.chain." + length;
+const practiceKey = (length: number, replay: boolean) => (replay ? "morph.replay.chain." : "morph.practice.chain.") + length;
 
 export default function ChainPage(props: PlayProps) {
   const [params, setParams] = useSearchParams();
   const length = params.get("length") === "5" ? 5 : 4;
-  const practice = params.get("mode") === "practice";
+  const daily = loadGameState(length);
+  const replay = params.get("mode") === "replay" && daily?.date === props.day && daily.completed;
+  const practice = params.get("mode") === "practice" || replay;
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     function refresh(event: StorageEvent) {
@@ -26,22 +30,23 @@ export default function ChainPage(props: PlayProps) {
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
   }, [practice, length]);
-  function switchTo(n: ChainLength, free: boolean) {
-    setParams({ ...(n === 5 ? { length: "5" } : {}), ...(free ? { mode: "practice" } : {}) }, { replace: true });
+  function switchTo(n: ChainLength, free: boolean, retry = false) {
+    setParams({ ...(n === 5 ? { length: "5" } : {}), ...(free ? { mode: retry ? "replay" : "practice" } : {}) }, { replace: true });
   }
-  function shuffle(previous: number) {
-    const p = getPracticePuzzle(length, previous, props.day);
-    saveLocal(practiceKey(length), openChain(p, loadSettings().hardMode));
+  function shuffle(previous: number, repeat = false) {
+    const p = repeat ? puzzleForDay(length, props.day, previous) : getPracticePuzzle(length, previous, props.day);
+    const retry = repeat && (!practice || replay);
+    saveLocal(practiceKey(length, retry), openChain(p, loadSettings().hardMode));
     setRevision(v => v + 1);
-    switchTo(length, true);
+    switchTo(length, true, retry);
   }
-  return <ChainBoard key={[length, practice, revision].join("-")} {...props} length={length}
-    practice={practice} shuffle={shuffle} switchTo={switchTo} />;
+  return <ChainBoard key={[length, practice, replay, revision].join("-")} {...props} length={length}
+    practice={practice} replay={replay} shuffle={shuffle} switchTo={switchTo} />;
 }
 
-function startRound(length: ChainLength, practice: boolean, day: string) {
-  const saved = practice ? readLocal<GameState>(practiceKey(length)) : loadGameState(length);
-  const puzzle = !practice ? puzzleForDay(length, day) :
+function startRound(length: ChainLength, practice: boolean, day: string, replay: boolean) {
+  const saved = practice ? readLocal<GameState>(practiceKey(length, replay)) : loadGameState(length);
+  const puzzle = !practice || replay ? puzzleForDay(length, day) :
     saved?.date === day && Number.isSafeInteger(saved.puzzleIndex) && saved.puzzleIndex >= 0
       ? puzzleForDay(length, day, saved.puzzleIndex)
       : getPracticePuzzle(length, undefined, day);
@@ -52,51 +57,65 @@ function startRound(length: ChainLength, practice: boolean, day: string) {
   return { puzzle, state, prior };
 }
 
-function direction(from: string, to: string, goal: string) {
-  const before = calculateDistance(from, goal);
-  const after = calculateDistance(to, goal);
-  return before === after ? 0 : before > after ? 1 : -1;
-}
-
-function Solution({ puzzle }: { puzzle: ChainPuzzle }) {
-  let state = openChain(puzzle, false);
-  const words = [puzzle.startWord];
-  while (!state.completed) {
-    const word = nextHint(puzzle, state);
-    if (!word) break;
-    words.push(word);
-    state = advanceChain(puzzle, state, word)!;
-  }
-  return <p className="example">{words.join(" → ")}</p>;
-}
-
-function ChainBoard({ length, day, number, practice, switchTo, shuffle, help, sound }: PlayProps & {
-  length: ChainLength; practice: boolean; switchTo: (length: ChainLength, practice: boolean) => void;
-  shuffle: (index: number) => void;
+function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, help, sound }: PlayProps & {
+  length: ChainLength; practice: boolean; replay: boolean; switchTo: (length: ChainLength, practice: boolean) => void;
+  shuffle: (index: number, repeat?: boolean) => void;
 }) {
-  const [{ puzzle, state, prior }] = useState(() => startRound(length, practice, day));
+  const [{ puzzle, state, prior }] = useState(() => startRound(length, practice, day, replay));
   useEffect(() => {
-    if (practice) saveLocal(practiceKey(length), state);
-  }, [practice, state, length]);
+    if (practice) saveLocal(practiceKey(length, replay), state);
+  }, [practice, state, length, replay]);
   const [round, setRound] = useState(state);
   const [result, setResult] = useState(state.completed);
   const [draft, setDraft] = useState("");
   const [position, setPosition] = useState<number | null>(null);
   const [error, setError] = useState("");
-  const { moves, completed, won, hard, hintsUsed, goal } = round;
+  const [undone, setUndone] = useState(false);
+  const { moves, completed, won, hard, hintsUsed, revealsUsed, goal, baseline } = round;
   const current = currentWord(puzzle, round);
   const swap = swapState(round);
   const left = puzzle.maxMoves - moves.length;
-  const par = puzzle.minDistance + 2;
+  const words = useMemo(() => [puzzle.startWord, ...moves.map(m => m.to)], [moves, puzzle]);
+  const routes = useMemo(() => words.map((_, i) => chainRoute(puzzle, words.slice(0, i + 1), hard)), [puzzle, hard, words]);
+  const path = routes[moves.length];
+  const diamond = won && moves.length <= baseline;
+  const originalTarget = completed && baseline !== routes[0]?.length;
+  const steps = path?.length;
+  const prev = routes[moves.length - 1]?.length;
   const hinted = round.hintedAt === current;
-  const latest = moves[moves.length - 1];
-  const trend = latest && direction(latest.from, latest.to, goal);
-  const progress = getHints(current, goal);
-  const hint = hinted && !completed ? nextHint(puzzle, round) : null;
-  const canSubmit = draft.length === length && !completed;
-  const status = draft ? "Check your word, then submit." : moves.length
-    ? (trend === 1 ? "Closer!" : trend === 0 ? "Same distance." : "A longer route.") + " Change " + (swap.ready ? "one or two letters." : "one letter.")
-    : "Tap a tile to change it, or type a new word.";
+  const revealed = round.revealedAt === current;
+  const hint = hinted && !completed ? path?.[0] : null;
+  const marked = hint ? [...current].flatMap((letter, i) => hint[i] !== letter ? [i] : []) : [];
+  const canSubmit = draft.length === length && draft !== current && !completed;
+  const edits = [...draft].filter((c, i) => current[i] !== c).length;
+  function feedback() {
+    if (completed) return won ? "Goal reached!" : "Out of moves";
+    if (error) return error;
+    if (position !== null) return "Choose a letter to replace " + (draft[position] || current[position]) + ".";
+    if (draft) {
+      if (draft.length < length) return "Finish typing your word.";
+      if (draft === current) return "Change one letter to make a new word.";
+      if (edits > (swap.ready ? 2 : 1)) return swap.ready ? "Change one or two letters." : "Change just one letter.";
+      return edits === 2 ? "Submit to use Double Swap." : "Submit " + draft + " or edit a tile.";
+    }
+    if (!path) return "No route in " + left + (left === 1 ? " move." : " moves.") + " Try Undo.";
+    if (undone) return "Move undone · " + steps + (steps === 1 ? " step to go" : " steps to go");
+    if (hint) {
+      if (revealed) return "Try " + hint + ".";
+      return "Try tile" + (marked.length === 2 ? "s " : " ") + marked.map(i => i + 1).join(" and ") + ".";
+    }
+    if (!moves.length) return "Change one letter to make a new word.";
+    if (steps === 1) return "One move away!";
+    const trend = steps === prev ? "Same distance" : steps < prev ? "Closer!" : "Longer route";
+    return trend + " · " + steps + " steps to go";
+  }
+  const tip = hinted && !draft && !revealed ? "Choose a letter or reveal the word."
+    : revealed && !draft ? "Tap the marked tile to change it."
+    : !path ? "Undo to get back to a playable route."
+    : !moves.length ? "Tap a tile or type the whole word."
+    : steps > prev ? "Try another move or undo this one." : "Green letters match the goal. You can still change them.";
+  const assistance = !hintsUsed ? "Unassisted" : hintsUsed + (hintsUsed === 1 ? " nudge" : " nudges")
+    + " · " + revealsUsed + (revealsUsed === 1 ? " reveal" : " reveals");
   const newPractice = () => shuffle(puzzle.puzzleIndex);
 
   function resetInput() {
@@ -107,8 +126,9 @@ function ChainBoard({ length, day, number, practice, switchTo, shuffle, help, so
 
   function commit(next: ChainRound) {
     resetInput();
+    setUndone(next.moves.length < moves.length);
     if (practice) {
-      saveLocal(practiceKey(length), next);
+      saveLocal(practiceKey(length, replay), next);
     } else {
       const stored = loadGameState(length);
       if (stored?.date === day && stored.completed) {
@@ -116,7 +136,7 @@ function ChainBoard({ length, day, number, practice, switchTo, shuffle, help, so
         setResult(true);
         return;
       }
-      next = recordChain(puzzle, next, next.moves.some(m => direction(m.from, m.to, goal) < 0));
+      next = recordChain(puzzle, next, routes.some((r, i) => i > 0 && r?.length > routes[i - 1]?.length));
       if (next.completed) {
         void Promise.all([
           import("@/lib/sessionSync").then(m => m.saveSessionToSupabase(day, length, next.moves, true, next.won, next.hintsUsed)),
@@ -139,9 +159,6 @@ function ChainBoard({ length, day, number, practice, switchTo, shuffle, help, so
     const next = advanceChain(puzzle, round, draft)!;
     commit(next);
     if (sound) (next.won ? playWin : next.completed ? playLose : playMorphSuccess)();
-    if (!next.completed && !nextHint(puzzle, next)) {
-      setError("No direct route found in time. Undo to try another path.");
-    }
   }
 
   function type(key: string) {
@@ -149,9 +166,10 @@ function ChainBoard({ length, day, number, practice, switchTo, shuffle, help, so
     setError("");
     if (sound) playKeyPress();
     if (position !== null) {
-      const chars = [...(draft.length === length ? draft : current)];
+      const reset = !swap.ready || (edits >= 2 && draft[position] === current[position]);
+      const chars = [...(!reset && draft.length === length ? draft : current)];
       chars[position] = key;
-      setDraft(chars.join(""));
+      setDraft(chars.join("") === current ? "" : chars.join(""));
       setPosition(null);
     } else setDraft(value => value.length >= length ? key : value + key);
   }
@@ -160,12 +178,6 @@ function ChainBoard({ length, day, number, practice, switchTo, shuffle, help, so
     setError("");
     setPosition(null);
     setDraft(s => s.slice(0, -1));
-  }
-
-  function reveal() {
-    const next = nextHint(puzzle, round);
-    if (!next) return setError("Try Undo to reopen a route to the goal.");
-    commit({ ...round, hintedAt: current, hintsUsed: hintsUsed + Number(!hinted) });
   }
 
   // Let the same input rules handle the hardware keyboard and the touch keys.
@@ -186,19 +198,24 @@ function ChainBoard({ length, day, number, practice, switchTo, shuffle, help, so
   function changeHard() {
     if (moves.length) return;
     saveSettings({ ...loadSettings(), hardMode: !hard });
-    commit({ ...round, hard: !hard });
+    commit({ ...round, hard: !hard, baseline: diamondTarget(puzzle, !hard) });
   }
 
   const share = [
     "Morph Chain " + (practice ? "Practice" : "#" + number) + " · " + length + " letters" + (hard ? " · Hard" : ""),
-    moves.map(m => getHints(m.to, goal).map(h => h === "match" ? "🟩" : h === "present" ? "🟨" : "⬜").join("")).join("\n"),
-    (won ? moves.length + " moves · Par " + par : "Out of moves") + " · " + hintsUsed + " hints",
+    moves.map(m => getHints(m.to, goal).map(h => h === "match" ? "🟩" : "⬜").join("")).join("\n"),
+    (won ? moves.length + " moves" + (diamond ? " · 💎 Diamond" : "") : "Out of moves") + " · " + assistance,
     window.location.origin + "/chain" + (length === 5 ? "?length=5" : ""),
   ].join("\n");
 
-  const title = <RoundTitle game="chain" number={number} practice={practice} change={v => switchTo(length, v)}
-    newRound={newPractice} help={() => help("chain")} />;
-  if (prior) return <main className="arena chain">
+  const title = <div className="chain-heading">
+    <span className="game-stamp"><Link2 /></span>
+    <h1>Morph Chain</h1>
+    <span>{replay ? "Replay" : practice ? "Practice" : "#" + number}</span>
+    {practice && <button className="tool" aria-label="New practice puzzle" onClick={newPractice}><Shuffle /></button>}
+    <button className="tool" aria-label="How to play" onClick={() => help("chain")}><CircleHelp /></button>
+  </div>;
+  if (prior) return <main className={"arena chain chain-arena" + (length === 5 ? " bonus" : "")}>
     {title}
     <section className="board result">
       <h2>{prior.won ? "Chain complete!" : "Out of moves"}</h2>
@@ -211,64 +228,63 @@ function ChainBoard({ length, day, number, practice, switchTo, shuffle, help, so
     </section>
   </main>;
 
-  return <main className="arena chain">
+  return <main className={"arena chain chain-arena" + (length === 5 ? " bonus" : "")}>
     {title}
     <div className="play-area">
       <section className="board chain-board" aria-label="Chain board">
-        <div className="chain-options">
-          <div className="tabs">
-            {([4, 5] as const).map(n => {
-              const saved = loadGameState(n);
-              return <button key={n} aria-pressed={length === n} onClick={() => switchTo(n, practice)}>
-                {n} letters{!practice && saved?.date === day && saved.won && <Check />}
-              </button>;
-            })}
+        <div className="chain-modes">
+          {([4, 5] as const).map(n => {
+            const saved = loadGameState(n);
+            return <button key={n} aria-pressed={length === n} onClick={() => n !== length && switchTo(n, practice)}>
+              {!practice && (n === 4 ? "Daily" : "Bonus")} <span>{n} letters</span>
+              {!practice && saved?.date === day && saved.won && <Check />}
+            </button>;
+          })}
+        </div>
+        <div className="chain-hud">
+          <div className="chain-goal"><small><Flag fill="currentColor" /> Goal</small><b>{goal}</b></div>
+          <div><b className={left <= 2 && !completed ? "warning" : ""}>{left}</b>{left === 1 ? "move" : "moves"} left</div>
+          <div title={originalTarget ? "Target when you finished" : "Shortest route for this mode"} aria-label={"Diamond target " + baseline + " moves"}>
+            <b><Gem fill="var(--gold)" />{baseline}</b>{originalTarget ? "old target" : "best route"}
           </div>
-          <button className="hard" role="switch" aria-checked={hard} disabled={!!moves.length}
-            onClick={changeHard} title="Every move must bring you closer. Choose before starting.">
-            <i /> Hard mode
-          </button>
         </div>
-        <div className="start-goal">
-          <div><small>Start</small><b>{puzzle.startWord}</b></div>
-          <ArrowRight />
-          <div><small><Flag fill="currentColor" /> Goal</small><b>{goal}</b></div>
-        </div>
-        <div className="chain-meter">
-          <span className={left <= 2 ? "warning" : ""}>{left} moves left</span>
-          <div className="ticks">{Array.from({ length: puzzle.maxMoves }, (_, i) =>
-            <i key={i} className={i < left ? "lit" : ""} />)}</div>
-          <span><Target /> Par {par}</span>
-        </div>
+        <ChainTrail words={words} goal={goal} />
         <div key={current} aria-label={"Current word " + current} className={"letter-tray " + (error ? "shake" : "")}>
-          {[...current].map((letter, i) =>
-            <button key={i} aria-label={"Letter " + (i + 1) + ", " + (draft[i] || letter) + ", " + progress[i]}
+          {[...current].map((letter, i) => {
+            const changed = draft[i] && draft[i] !== letter;
+            const match = letter === goal[i];
+            const clue = marked.includes(i) && !changed;
+            const color = changed ? "edited" : draft && !draft[i] ? "ghost" : match ? "match" : "miss";
+            return <button key={i} aria-label={"Tile " + (i + 1) + ", " + (draft[i] || letter) +
+              (match && !changed ? ", matches goal" : "") + (clue ? ", try changing this tile" : "")}
               aria-pressed={i === position} disabled={completed}
-              className={"letter " + (draft ? draft[i] ? "typed" : "ghost" : progress[i])}
+              className={"letter " + color + (clue ? " clue" : "")}
               onClick={() => {
                 setError("");
                 if (!swap.ready || draft.length < length) setDraft("");
                 setPosition(position === i ? null : i);
               }}>
               {draft[i] || letter}
-            </button>)}
+            </button>;
+          })}
         </div>
-        <div role="status" className={"feedback " + (error ? "warning" : "")}>
-          {completed ? won ? "Goal reached!" : "Out of moves" : error || (position !== null ?
-            "Choose a letter to replace " + (draft[position] || current[position]) + "." :
-            hint && !draft ? "Try " + hint + " next." : status)}
+        <div className="chain-message" role="status">
+          <div className={error || (!completed && !path) ? "warning" :
+            !draft && !hinted && !undone && steps < prev && position === null ? "closer" : ""}>{feedback()}</div>
+          {!completed && (length === 5 ? <small className={"swap " + (swap.ready ? "ready" : "")}>
+            <Zap />Double Swap {swap.ready ? "ready · change up to 2" : swap.spent ? "used" : "· " + moves.length + "/3 moves"}
+          </small> : <small>{tip}</small>)}
         </div>
-        {length === 5 && <div className={"swap " + (swap.ready ? "ready" : "")}>
-          <Zap />Double Swap {swap.ready ? "ready" : swap.spent ? "used" : "· " + moves.length + "/3"}
-          {swap.ready && " · Change up to 2 letters"}
-        </div>}
         {completed ? <button className="primary" onClick={() => setResult(true)}>View results <ChevronRight /></button> : <>
           <div className="actions">
             <button className="subtle" onClick={() => commit(undoChain(round))} disabled={!moves.length}>
               <Undo2 /> Undo
             </button>
-            <button className="subtle" onClick={reveal} disabled={hinted || (!practice && hintsUsed >= 3)}>
-              <Lightbulb /> Hint{!practice && " · " + (3 - hintsUsed)}
+            <button className={"subtle" + (hinted ? " show-word" : "")}
+              onClick={() => commit(askForHelp(puzzle, round, practice))}
+              disabled={!path || revealed || (!hinted && !practice && hintsUsed >= NUDGES)}>
+              {hinted ? <Eye /> : <Lightbulb />}
+              {revealed ? "Shown" : hinted ? "Reveal" : practice ? "Nudge" : "Nudge " + (NUDGES - hintsUsed)}
             </button>
             <button className="primary" onClick={submit} disabled={!canSubmit}>Submit <ArrowRight /></button>
           </div>
@@ -281,32 +297,29 @@ function ChainBoard({ length, day, number, practice, switchTo, shuffle, help, so
           </div>
         </>}
       </section>
-      <aside className="tracker">
-        <h2><Link2 /> Your chain <small>{moves.length}/{puzzle.maxMoves}</small></h2>
-        <div className="log" aria-label="Move history">
-          {[puzzle.startWord, ...moves.map(m => m.to)].map((word, i) => {
-            const trend = i ? direction(moves[i - 1].from, word, goal) : 0;
-            return <div className="entry" key={word}>
-              <span>{i || "Start"}</span>
-              <div className="mini-tiles">{getHints(word, goal).map((h, j) => <b className={h} key={j}>{word[j]}</b>)}</div>
-              {i > 0 && (word === goal ? <Check /> : trend > 0 ? <ArrowUp aria-label="Closer" /> :
-                trend === 0 ? <ArrowRight aria-label="Level" /> : <ArrowDown aria-label="Farther" />)}
-            </div>;
-          }).reverse()}
-        </div>
-        <div className="key-info">
-          <p><i className="match" />Right spot</p><p><i className="present" />Wrong spot</p>
-        </div>
-        <div className="challenge"><Gem /> <p><b>Diamond target</b>Reach the goal in {puzzle.minDistance} moves or fewer.</p></div>
-      </aside>
+      <div className="chain-options">
+        <button className="hard" role="switch" aria-checked={hard} disabled={!!moves.length}
+          onClick={changeHard} title="Every move must bring you closer. Choose before starting.">
+          <i /> Hard mode
+        </button>
+        <button className="subtle" onClick={() => switchTo(length, !practice)}>
+          {practice ? "Back to today" : "Practice"} <ArrowRight />
+        </button>
+      </div>
+      <ChainHistory words={words} goal={goal} />
     </div>
     {completed && result && <Result game="chain" won={won}
-      title={!won ? "Out of moves" : moves.length <= puzzle.minDistance ? "Diamond chain!" : moves.length < par ? "Under par!" : "Chain complete!"}
-      summary={(won ? "Solved in " + moves.length + " moves · Par " + par : "One route to " + goal) +
+      title={!won ? "Out of moves" : diamond ? "Diamond chain!" :
+        practice ? "Chain complete!" : length === 4 ? "Daily complete!" : "Bonus complete!"}
+      summary={(won ? "Solved in " + moves.length + (originalTarget ? " moves · Original target " : " moves · Best ") + baseline : "One route to " + goal) +
         (practice ? " · Practice" : "")} share={share} awards={round.awards} close={() => setResult(false)}>
-      {won ? <p className="example">{[puzzle.startWord, ...moves.map(m => m.to)].join(" → ")}</p> : <Solution puzzle={puzzle} />}
+      <b className="assistance">{assistance}</b>
+      <p className="example">{(won ? words : [puzzle.startWord, ...(routes[0] ?? [])]).join(" → ")}</p>
       {!practice && <NextDaily day={day} current={length} won={won} />}
-      <button className="subtle" onClick={newPractice}><RotateCcw /> New practice puzzle</button>
+      {practice && <button className="primary" onClick={newPractice}><Shuffle /> New practice puzzle</button>}
+      <button className="subtle" onClick={() => shuffle(puzzle.puzzleIndex, true)}>
+        <RotateCcw />{practice ? "Try another route" : "Replay in practice"}
+      </button>
     </Result>}
   </main>;
 }

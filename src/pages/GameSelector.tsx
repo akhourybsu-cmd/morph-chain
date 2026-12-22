@@ -40,11 +40,9 @@ function Box({ game, status, help, to }: { game: Game; status: string; help: () 
 }
 
 export default function GameSelector({ day, number, help }: PlayProps) {
-  const daily = ([4, 5] as const).map(n => loadGameState(n)).map(s => s?.date === day ? s : null);
+  const [daily, bonus] = ([4, 5] as const).map(n => loadGameState(n)).map(s => s?.date === day ? s : null);
   const grid = loadGridGameState(day);
-  const active = daily.findIndex(s => !s?.completed && !!s?.moves?.length);
-  const next = active >= 0 ? active : daily.findIndex(s => !s?.completed);
-  const stars = [daily[0]?.won, daily[1]?.won, grid?.isWin];
+  const stars = [daily?.won, grid?.isWin];
   const count = stars.filter(Boolean).length;
   const date = new Date(day).toLocaleDateString("en-US", {
     timeZone: "UTC", weekday: "long", month: "long", day: "numeric",
@@ -57,21 +55,26 @@ export default function GameSelector({ day, number, help }: PlayProps) {
       </svg></span></h1>
     </div>
     <section className="game-boxes" aria-label="Select a game">
-      <Box game="chain" status={next === -1 ? "View results" : active >= 0 ? "Resume" : next === 1 ? "Play 5 letters" : "Play"}
-        help={() => help("chain")} to={next === 1 ? "/chain?length=5" : "/chain"} />
+      <Box game="chain" status={daily?.completed ? "View results" : daily?.moves?.length ? "Resume" : "Play"}
+        help={() => help("chain")} to="/chain" />
       <Box game="grid" status={grid?.isEnded ? "View results" : grid?.moves ? "Resume" : "Play"}
         help={() => help("grid")} to="/grid" />
     </section>
     <div className="daily-bar">
       <div className="daily-stars"><Trophy className="cup" />
-        <b>{count === 3 ? "Daily sweep!" : "Daily progress"}</b>
+        <b>{count === 2 ? "Daily sweep!" : "Daily progress"}</b>
         <div className="stars">
-          {stars.map((won, i) => <Link key={i} to={["/chain", "/chain?length=5", "/grid"][i]}
-            aria-label={["4-letter Chain", "5-letter Chain", "Grid"][i] + (won ? " solved" : " unsolved")}
-            title={["4-letter Chain", "5-letter Chain", "Grid"][i]}>
+          {stars.map((won, i) => <Link key={i} to={["/chain", "/grid"][i]}
+            aria-label={["4-letter Chain", "Grid"][i] + (won ? " solved" : " unsolved")}
+            title={["4-letter Chain", "Grid"][i]}>
             <Star className={won ? "gold" : ""} /></Link>)}
         </div>
-        <span>{count}/3</span>
+        <span>{count}/2</span>
+        <Link className="bonus-link" to="/chain?length=5" title="5-letter Morph Chain"
+          aria-label={"5-letter bonus " + (bonus?.won ? "solved" : "unsolved")}>
+          <Star fill={bonus?.won ? "var(--gold)" : "none"} />
+          {bonus?.completed ? "Bonus" : bonus?.moves?.length ? "Resume bonus" : "5-letter bonus"}
+        </Link>
       </div>
       <ResetClock day={day} />
     </div>

@@ -70,15 +70,17 @@ export function Rules({ game, close }: { game: Game; close: () => void }) {
     <div className="rules">
       {chain ? <>
         <div className="example">COLD → CO<b>R</b>D → C<b>A</b>RD → <b>W</b>ARD → WAR<b>M</b></div>
-        <h3>Build a word ladder</h3>
-        <p>Change one letter per move to reach the goal. Type the whole word, or tap a tile and replace that letter. Submit a new dictionary word each time. Invalid guesses cost nothing.</p>
-        <h3>Follow the feedback</h3>
-        <p><b>Green</b> letters match the goal. <b>Gold</b> letters belong elsewhere. You can still change either. Arrows show whether your shortest single-swap route got shorter, stayed level or grew.</p>
-        <h3>Beat par</h3>
-        <p>Par is two moves above the shortest single-swap route. Match or beat that route for a diamond. Hard mode requires every step to shorten the route. Choose it before your first move.</p>
-        <h3>Charge a Double Swap</h3>
-        <p>On five-letter boards, make three single changes to earn one two-letter change. It stays ready until you use it. Undo rolls back a move and its charge.</p>
-        <p>Use up to three daily hints. Undo is available until you win or use your final move.</p>
+        <h3>Reach the goal word</h3>
+        <p>Play the four-letter daily or try the five-letter bonus. Change one letter per move. Tap a tile and choose its replacement, or type the whole word. Each word must be new to your chain. Invalid guesses cost nothing.</p>
+        <h3>Find a route</h3>
+        <p>Green letters match the goal. Sometimes you’ll need to change one to get closer. The step count tracks the shortest route you can still take. Tap the chain to see every move.</p>
+        <h3>Earn a Double Swap</h3>
+        <p>On the five-letter board, three single changes earn you one move that changes two letters. Save it until you need it. Tap and replace each letter, then submit once. Undo restores the previous word and charge until the round ends.</p>
+        <h3>Ask for a nudge</h3>
+        <p>Each daily puzzle gives you three nudges. A nudge highlights which tiles to change. Tap Reveal to see the word for that same nudge. Undo won’t refund a nudge.</p>
+        <h3>Go for Diamond</h3>
+        <p>Match the best route for your mode to earn a Diamond. It includes any Double Swap you can earn. Win without a nudge for an Unassisted solve. You can earn both in one game.</p>
+        <p>Choose Hard mode before your first move. Each move must shorten the distance to the goal measured in single-letter changes, even when using a Double Swap.</p>
       </> : <>
         <div className="example tier-key"><i>1</i> Fresh <ArrowRight /><i>2</i> Charged <ArrowRight /><i>3</i> Max</div>
         <h3>Max out all 25 tiles in 20 moves</h3>
@@ -118,7 +120,7 @@ export function Stats({ day, close }: { day: string; close: () => void }) {
       <div><b>{chain ? c.overall.maxStreak : g.maxStreakDays}</b>Best streak</div>
     </div>
     <p className="muted">{chain
-      ? c.byLength[4].won + " four-letter wins · " + c.byLength[5].won + " five-letter wins"
+      ? c.byLength[4].won + " four-letter daily wins · " + c.byLength[5].won + " five-letter bonus wins"
       : g.totalWordsAllGames + " words · Best finish " + (g.bestMoves ? g.bestMoves + " moves" : "—")}</p>
     {!chain && <>
       <h3 className="badge-head">Medals <span>Best score · {g.bestScore || "—"}</span></h3>
@@ -160,19 +162,26 @@ export function RoundTitle({ game, number, practice, change, newRound, help }: {
 
 export function NextDaily({ day, current, won }: { day: string; current: 4 | 5 | "grid"; won: boolean }) {
   const grid = loadGridGameState(day);
-  const results = ([4, 5] as const).map(length => {
+  function outcome(length: 4 | 5) {
+    if (current === length) return won;
     const state = loadGameState(length);
-    return current === length ? won : state?.date === day && state.completed ? state.won : null;
-  });
-  results.push(current === "grid" ? won : grid?.isEnded ? grid.isWin : null);
+    return state?.date === day && state.completed ? state.won : null;
+  }
+  const results = [outcome(4), current === "grid" ? won : grid?.isEnded ? grid.isWin : null];
   const next = results.indexOf(null);
-  if (next >= 0) return <Link className="primary" to={["/chain", "/chain?length=5", "/grid"][next]}>
-    {["Play 4 letters", "Play 5 letters", "Play Morph Grid"][next]} <ArrowRight />
-  </Link>;
-  return <Link to="/" className="daily-finish">
-    {results.map((solved, i) => <Star key={i} fill={solved ? "currentColor" : "none"} />)}
-    {results.every(Boolean) ? "Daily sweep!" : "Today’s puzzles complete"}
-  </Link>;
+  const bonus = outcome(5) === null;
+  return <>
+    {next === -1 && <Link to="/" className="daily-finish">
+      {results.map((solved, i) => <Star key={i} fill={solved ? "currentColor" : "none"} />)}
+      {results.every(Boolean) ? "Daily sweep!" : "Today’s puzzles complete"}
+    </Link>}
+    {next >= 0 && <Link className="primary" to={next === 0 ? "/chain" : "/grid"}>
+      {next === 0 ? "Play the 4-letter daily" : "Play Morph Grid"} <ArrowRight />
+    </Link>}
+    {bonus && <Link className={next === -1 ? "primary" : "subtle"} to="/chain?length=5">
+      <Star /> Try the 5-letter bonus
+    </Link>}
+  </>;
 }
 
 export function Result({ game, won, title, summary, share, awards, children, close }: {

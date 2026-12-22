@@ -65,7 +65,7 @@ export function recordChain(p: ChainPuzzle, state: ChainRound, hadWorseMove: boo
     all.maxStreak = Math.max(all.currentStreak, all.maxStreak);
     stats.lastWinDate = date;
     ext.clutchWins += Number(moves === p.maxMoves);
-    ext.totalUnderPar += Number(moves < p.minDistance + 2);
+    ext.totalUnderPar += Number(moves < state.baseline + 2);
     ext.totalSpeedSolves += Number(seconds < 60);
     const day = new Date(date).getUTCDay();
     ext.wonOnSunday ||= day === 0;
@@ -77,21 +77,21 @@ export function recordChain(p: ChainPuzzle, state: ChainRound, hadWorseMove: boo
   }
   stats.lastPlayedDate = date;
   all.hardModeStreak = ext.hardModeStreak = state.won && state.hard ? ext.hardModeStreak + 1 : 0;
-  const perfect = both && moves <= p.minDistance && other.moves.length <= other.baseline;
+  const perfect = both && moves <= state.baseline && other.moves.length <= other.baseline;
   const changes = state.moves.flatMap(m => [...m.to].filter((c, i) => c !== m.from[i]));
   const vowelsAdded = changes.filter(c => "AEIOU".includes(c)).length;
   const earned = checkChainAchievements({
-    ...ext, wordLength, movesUsed: moves, won: state.won, minDistance: p.minDistance, maxMoves: p.maxMoves,
+    ...ext, wordLength, unassisted: state.hintsUsed === 0, movesUsed: moves, won: state.won, minDistance: state.baseline, maxMoves: p.maxMoves,
     hardMode: state.hard, currentStreak: all.currentStreak, totalWins: all.won, wonBothToday: both,
     bothHard: both && state.hard && other.hard, timeElapsedSeconds: seconds, hadWorseMove,
-    bothUnderPar: both && moves < p.minDistance + 2 && other.moves.length < other.baseline + 2,
+    bothUnderPar: both && moves < state.baseline + 2 && other.moves.length < other.baseline + 2,
     perfectSolves4L: Number(perfect), perfectSolves5L: Number(perfect),
     uniqueWordsUsed: ext.uniqueWordsUsed.length, hourOfDay: new Date().getHours(),
     usedPalindrome: state.moves.some(m => [...m.to].reverse().join("") === m.to),
     vowelsAdded, consonantsAdded: changes.length - vowelsAdded,
   });
   const awards = getNewChainAchievements(earned, getChainAchievements());
-  const result = { ...state, awards, baseline: p.minDistance };
+  const result = { ...state, awards };
   saveStats(stats);
   saveGameState(result);
   if (awards.length) saveChainAchievements(awards);

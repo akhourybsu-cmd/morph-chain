@@ -7,7 +7,8 @@ import {
   calculateDistance, distancesTo, getPracticePuzzle, isOneLetterDifferent,
   isValidWord, neighbors, puzzleForDay,
 } from "./gameLogic";
-import { advanceChain, chainError, nextHint, openChain, swapState, undoChain } from "./chain/round";
+import { chainRoute } from "./chain/route";
+import { advanceChain, askForHelp, chainError, nextHint, openChain, swapState, undoChain } from "./chain/round";
 import { installDictionary, isValidWord as gridWord } from "./grid/dictionary";
 import { advanceGrid, gridError, isPath, openGrid, ROUTE_WORDS, wordOn } from "./grid/round";
 import { getYesterday } from "./dateUtils";
@@ -47,6 +48,65 @@ describe("Chain rotation", () => {
       }
     }, 30000);
   }
+
+  it("offers a playable Diamond route on every board in both modes", () => {
+    let shortened = 0;
+    let harder = 0;
+    for (const n of [4, 5] as const) {
+      for (let i = 0; i < 400; i++) {
+        const p = puzzleForDay(n, day, i);
+        const standard = openChain(p, false);
+        const hard = openChain(p, true);
+        expect(standard.baseline).toBeLessThanOrEqual(hard.baseline);
+        expect(hard.baseline).toBeLessThanOrEqual(p.minDistance);
+        if (n === 4) expect(standard.baseline).toBe(p.minDistance);
+        if (standard.baseline < p.minDistance) shortened++;
+        if (hard.baseline > standard.baseline) harder++;
+        for (const state of [standard, hard]) {
+          const route = chainRoute(p, [p.startWord], state.hard)!;
+          expect(route).toHaveLength(state.baseline);
+          const end = route.reduce((s, word) => advanceChain(p, s, word)!, state);
+          expect(end.won && end.completed).toBe(true);
+        }
+      }
+    }
+    expect({ shortened, harder }).toEqual({ shortened: 314, harder: 35 });
+  }, 30000);
+
+  it("keeps used words off the route even when a guess adds a green letter", () => {
+    const p = puzzleForDay(4, day);
+    const chain = ["DROP", "DRIP"];
+    expect(calculateDistance("DRIP", p.goalWord)).toBe(5);
+    const route = chainRoute(p, chain, false)!;
+    expect(route).toHaveLength(6);
+    expect(route).not.toContain("DROP");
+    expect(chainRoute({ ...p, maxMoves: 6 }, chain, false)).toBeNull();
+    expect(nextHint({ ...p, maxMoves: 6 }, advanceChain(p, openChain(p, false), "DRIP")!)).toBeNull();
+  });
+
+  it("saves a two-stage nudge and counts one allowance even after reload", () => {
+    const s = askForHelp(cold, openChain(cold, false), false);
+    expect(s).toMatchObject({ hintsUsed: 1, hintedAt: "COLD", revealsUsed: 0 });
+    expect(s.revealedAt).toBeUndefined();
+    const reveal = askForHelp(cold, openChain(cold, false, s), false);
+    expect(reveal).toMatchObject({ hintsUsed: 1, revealsUsed: 1, revealedAt: "COLD" });
+    expect(askForHelp(cold, reveal, false)).toBe(reveal);
+    expect(openChain(cold, false, { ...s, revealsUsed: undefined })).toMatchObject({ revealsUsed: 1, revealedAt: "COLD" });
+    const undo = undoChain(advanceChain(cold, reveal, "CORD")!);
+    expect(undo).toMatchObject({ hintsUsed: 1, revealsUsed: 1 });
+    expect(undo.hintedAt).toBeUndefined();
+    expect(undo.revealedAt).toBeUndefined();
+  });
+
+  it("allows the last free reveal and grants additional nudges only in practice", () => {
+    let s = openChain(cold, false);
+    for (const word of ["CORD", "CARD"]) s = advanceChain(cold, askForHelp(cold, s, false), word)!;
+    s = askForHelp(cold, askForHelp(cold, s, false), false);
+    expect(s).toMatchObject({ hintsUsed: 3, revealsUsed: 1, revealedAt: "CARD" });
+    s = advanceChain(cold, s, "WARD")!;
+    expect(askForHelp(cold, s, false)).toBe(s);
+    expect(askForHelp(cold, s, true)).toMatchObject({ hintsUsed: 4, hintedAt: "WARD" });
+  });
 
   it("does not accept duplicates, jumps, invalid words or postgame submissions", () => {
     const start = openChain(cold, false);
@@ -160,6 +220,24 @@ describe("Daily records", () => {
     expect(liveStreak(loadStats().lastWinDate, 2, "2026-12-25")).toBe(0);
     solve(4, "2026-12-25");
     expect(loadStats().overall).toMatchObject({ played: 4, currentStreak: 1, maxStreak: 2 });
+  });
+
+  it("separates an assisted Diamond from an unassisted longer solve", () => {
+    const p = puzzleForDay(5, day);
+    const s = ["RISES", "ROSES", "POSES"].reduce((r, word) => advanceChain(p, r, word)!, openChain(p, false));
+    expect(p.minDistance).toBe(5);
+    expect(s.baseline).toBe(4);
+    expect(nextHint(p, s)).toBe("POWER");
+    const assisted = advanceChain(p, askForHelp(p, s, false), "POWER")!;
+    recordChain(p, assisted, false);
+    expect(getChainAchievements()).toContain("perfect_solve");
+    expect(getChainAchievements()).not.toContain("unassisted");
+    localStorage.clear();
+    const longer = advanceChain(p, advanceChain(p, s, "POSER")!, "POWER")!;
+    recordChain(p, longer, false);
+    expect(getChainAchievements()).toContain("unassisted");
+    expect(getChainAchievements()).not.toContain("perfect_solve");
+    expect(openChain(p, false, { ...longer, baseline: 5 }).baseline).toBe(5);
   });
 
   it("allows a win on the second length to rescue a streak after a loss", () => {
