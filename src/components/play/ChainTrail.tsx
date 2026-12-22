@@ -1,11 +1,16 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, Check, History, Link2, MoveRight } from "lucide-react";
 import { Modal } from "./Club";
 
 type TrailProps = { words: string[]; goal: string };
 
 function WordList({ words, goal }: TrailProps) {
-  return <ol className="word-list" aria-label="Move history">
+  const list = useRef<HTMLOListElement>(null);
+  useLayoutEffect(() => {
+    // Keep the latest word visible without scrolling the document.
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [words]);
+  return <ol ref={list} className="word-list" aria-label="Move history">
     {words.map((word, i) => <li key={word}>
       <span>{i ? "Move " + i : "Start"}</span>
       <b>{[...word].map((letter, j) =>

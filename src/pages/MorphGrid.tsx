@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowRight, Check, ChevronRight, Eraser, Lightbulb, List, Medal, RotateCcw, Sparkles, Zap } from "lucide-react";
-import { NextDaily, Result, RoundTitle, type PlayProps } from "@/components/play/Club";
+import { Modal, NextDaily, Result, RoundTitle, type PlayProps } from "@/components/play/Club";
 import { loadDictionary, isDictionaryLoaded } from "@/lib/grid/dictionary";
 import { playBacktrack, playInvalidMove, playTileSelect, playWordSubmit } from "@/lib/grid/audioManager";
 import { playWin, playLose } from "@/lib/chain/audioManager";
@@ -53,6 +53,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle }: Play
     return openGrid(practice ? saved?.dailySeed ?? newSeed() : day, saved);
   });
   const [result, setResult] = useState(round.isEnded);
+  const [showWords, setShowWords] = useState(false);
   useEffect(() => {
     if (practice) saveLocal(practiceKey, round);
   }, [practice, round]);
@@ -185,6 +186,25 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle }: Play
     return () => window.removeEventListener("keydown", keydown);
   });
 
+  const details = <>
+    <div className="log">
+      {!moves && <p className="log-note">Drag or tap neighboring letters, including diagonals. Use each tile twice to turn it purple.</p>}
+      {submittedWords.map(w => <div className="entry" key={w.timestamp + w.word}>
+        <b>{w.word}</b> {!!w.bonus && <span>+{w.bonus} <Zap /></span>} {w.score && <strong>+{w.score}</strong>}
+      </div>).reverse()}
+    </div>
+    <div className="medal-track" aria-label="Finish by move number to earn a medal">
+      {[8, 12, 15, 20].map(target => {
+        const label = MEDAL_CONFIGS[getMedalForMoves(target, true)].label;
+        return <div key={target} className={isWin && label === medal ? "earned" : target <= moves ? "passed" : ""}>
+          <Medal />{label}<b>≤{target}</b>
+        </div>;
+      })}
+    </div>
+    <div className="challenge"><Sparkles /><p><b>Cascade bonus</b>Use 5, 6 or 7+ letters to charge 1, 2 or 3 extra tiles.</p></div>
+    <div className="challenge"><Zap /><p><b>Lightning tile</b>Remix its row and earn 20 extra points.</p></div>
+  </>;
+
   return <main className="arena grid">
     <RoundTitle game="grid" number={number} practice={practice} change={change} newRound={shuffle} help={() => help("grid")} />
     <div className="play-area">
@@ -197,26 +217,28 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle }: Play
         <div className="charge-track" aria-label="Charge progress">
           <i style={{ width: tiles.reduce((s, t) => s + 2 * t.progress, 0) + "%" }} />
         </div>
-        <div className="grid-mat">
-          <div className="tile-grid" onPointerDown={e => trace(e, true)} onPointerMove={e => trace(e)}
-            onPointerUp={() => { pointer.current = null; }} onPointerCancel={() => { pointer.current = null; }}
-            onContextMenu={e => e.preventDefault()}>
-            {tiles.map((tile, i) => {
-              const picked = path.includes(i);
-              return <button key={i} aria-label={tile.char + ", row " + (tile.row + 1) + ", column " + (tile.col + 1) +
-                ", tier " + (tile.progress + 1) + (tile.isPower ? ", lightning" : "")}
-                className={"cell tier-" + tile.progress + (picked ? " picked" : "")}
-                disabled={isEnded} aria-pressed={picked} onClick={e => { if (e.detail === 0) select(i, false); }}>
-                <b key={tile.char}>{tile.char}</b>
-                <span className="level">{tile.progress === 2 ? <Check /> : tile.progress === 1 ? "•" : ""}</span>
-                {tile.isPower && <Zap className="bolt" fill="#ffda52" />}
-                {picked && <small>{path.indexOf(i) + 1}</small>}
-                {bonus.includes(i) && <span key={moves} className="pop">+1</span>}
-              </button>;
-            })}
-            <svg className="trace" aria-hidden="true" viewBox="0 0 500 500">
-              <polyline points={path.map(p => ((p % 5) * 100 + 50) + "," + (Math.floor(p / 5) * 100 + 50)).join(" ")} />
-            </svg>
+        <div className="grid-slot">
+          <div className="grid-mat">
+            <div className="tile-grid" onPointerDown={e => trace(e, true)} onPointerMove={e => trace(e)}
+              onPointerUp={() => { pointer.current = null; }} onPointerCancel={() => { pointer.current = null; }}
+              onContextMenu={e => e.preventDefault()}>
+              {tiles.map((tile, i) => {
+                const picked = path.includes(i);
+                return <button key={i} aria-label={tile.char + ", row " + (tile.row + 1) + ", column " + (tile.col + 1) +
+                  ", tier " + (tile.progress + 1) + (tile.isPower ? ", lightning" : "")}
+                  className={"cell tier-" + tile.progress + (picked ? " picked" : "")}
+                  disabled={isEnded} aria-pressed={picked} onClick={e => { if (e.detail === 0) select(i, false); }}>
+                  <b key={tile.char}>{tile.char}</b>
+                  <span className="level">{tile.progress === 2 ? <Check /> : tile.progress === 1 ? "•" : ""}</span>
+                  {tile.isPower && <Zap className="bolt" fill="#ffda52" />}
+                  {picked && <small>{path.indexOf(i) + 1}</small>}
+                  {bonus.includes(i) && <span key={moves} className="pop">+1</span>}
+                </button>;
+              })}
+              <svg className="trace" aria-hidden="true" viewBox="0 0 500 500">
+                <polyline points={path.map(p => ((p % 5) * 100 + 50) + "," + (Math.floor(p / 5) * 100 + 50)).join(" ")} />
+              </svg>
+            </div>
           </div>
         </div>
         <div className={"feedback " + (error ? "warning shake" : path.length ? "spelling" : "")} role="status">
@@ -230,30 +252,27 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle }: Play
             </button>
             <button className="primary" disabled={path.length < 4} onClick={submit}>Submit <ArrowRight /></button>
           </div>}
-        <div className="key-info grid-legend">
-          <p><i className="tier-0" />Fresh</p><ArrowRight /><p><i className="tier-1" />Charged</p><ArrowRight /><p><i className="tier-2" />Max</p>
+        <div className="grid-footer">
+          <div className="key-info grid-legend">
+            <p><i className="tier-0" />Fresh</p><ArrowRight /><p><i className="tier-1" />Charged</p><ArrowRight /><p><i className="tier-2" />Max</p>
+          </div>
+          <button className="grid-words" aria-haspopup="dialog" onClick={() => setShowWords(true)}
+            aria-label={`Words found, ${moves} of ${GRID_LIMIT}. View words and medals`}>
+            <List /> Words {moves}/{GRID_LIMIT}
+          </button>
         </div>
       </section>
       <aside className="tracker">
         <h2><List /> Words found <small>{moves}/{GRID_LIMIT}</small></h2>
-        <div className="log">
-          {!moves && <p className="log-note">Drag or tap neighboring letters, including diagonals. Use each tile twice to turn it purple.</p>}
-          {submittedWords.map(w => <div className="entry" key={w.timestamp + w.word}>
-            <b>{w.word}</b> {!!w.bonus && <span>+{w.bonus} <Zap /></span>} {w.score && <strong>+{w.score}</strong>}
-          </div>).reverse()}
-        </div>
-        <div className="medal-track" aria-label="Finish by move number to earn a medal">
-          {[8, 12, 15, 20].map(target => {
-            const label = MEDAL_CONFIGS[getMedalForMoves(target, true)].label;
-            return <div key={target} className={isWin && label === medal ? "earned" : target <= moves ? "passed" : ""}>
-              <Medal />{label}<b>≤{target}</b>
-            </div>;
-          })}
-        </div>
-        <div className="challenge"><Sparkles /><p><b>Cascade bonus</b>Use 5, 6 or 7+ letters to charge 1, 2 or 3 extra tiles.</p></div>
-        <div className="challenge"><Zap /><p><b>Lightning tile</b>Remix its row and earn 20 extra points.</p></div>
+        {details}
       </aside>
     </div>
+    {showWords && <Modal title="Words & medals" accent="grid" close={() => setShowWords(false)}>
+      <div className="grid">
+        <b>Words found · {moves}/{GRID_LIMIT}</b>
+        {details}
+      </div>
+    </Modal>}
     {result && <Result game="grid" won={isWin} title={isWin ? medal + " grid!" : "Out of moves"}
       summary={purpleCount + "/25 tiles maxed · " + moves + " moves · " + score + " points" + (practice ? " · Practice" : "")}
       share={share} awards={round.awards} close={() => setResult(false)}>

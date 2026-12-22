@@ -147,7 +147,7 @@ export function RoundTitle({ game, number, practice, change, newRound, help }: {
   return <div className="round-title">
     <div className="game-name">
       <span className="game-stamp">{chain ? <Link2 /> : <Grid2X2 />}</span>
-      <h1>{chain ? "Morph Chain" : "Morph Grid"}</h1>
+      <h1><span>Morph </span>{chain ? "Chain" : "Grid"}</h1>
       <button aria-label="How to play" onClick={help} className="help"><CircleHelp /></button>
     </div>
     <div className="mode-row">
