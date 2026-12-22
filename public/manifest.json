@@ -1,13 +1,17 @@
 {
   "name": "Morph Games",
   "short_name": "Morph Games",
-  "description": "Transform words one letter at a time. A daily word puzzle game.",
+  "description": "Play Morph Chain and Morph Grid. Three new word puzzles every day.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0F172A",
-  "theme_color": "#8B5CF6",
-  "orientation": "portrait",
+  "background_color": "#faf8f1",
+  "theme_color": "#faf8f1",
   "icons": [
+    {
+      "src": "/morph.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
     {
       "src": "/icon-192.png",
       "sizes": "192x192",

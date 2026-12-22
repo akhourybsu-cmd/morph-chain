@@ -1,14 +1,11 @@
-import { TileState } from "@/components/HintTile";
+import { getDailySequenceNumber, getEasternDateString } from "./dateUtils";
+import { formatInTimeZone } from "date-fns-tz";
+import type { TileState } from "@/components/HintTile";
 import { CURATED_4L_WORDS, CURATED_5L_WORDS } from "./curatedDictionary";
 import { getExpanded4LDictionary } from "./chainDictionary4L";
 import { getExpanded5LDictionary } from "./chainDictionary5L";
-import { isPuzzleSolvable, calculateMinDistance } from "./puzzleValidator";
 import { CURATED_4L_PUZZLES } from "./curatedPuzzles4L";
 import { CURATED_5L_PUZZLES } from "./curatedPuzzles5L";
-import { markPuzzleAsUsed, getCurrentPuzzleIndex } from "./puzzleTracking";
-import { toZonedTime, formatInTimeZone } from "date-fns-tz";
-import { startOfDay, differenceInDays } from "date-fns";
-import { loadDailyPuzzle, VaultPuzzle } from "./puzzleVaultLoader";
 
 // Both use expanded wordlists for move validation
 // but curated words are used for puzzle generation (start/goal)
@@ -19,7 +16,6 @@ const cachedWords5 = getExpanded5LDictionary();
 export const CURATED_WORDS_4 = CURATED_4L_WORDS;
 export const CURATED_WORDS_5 = CURATED_5L_WORDS;
 
-console.log(`Using dictionaries: 4L=${cachedWords4.size} (expanded), 5L=${cachedWords5.size} (expanded)`);
 
 // Export word sets for validation
 export const VALID_WORDS_4 = cachedWords4;
@@ -35,142 +31,34 @@ export interface Puzzle {
   puzzleIndex?: number;
 }
 
-// Cache for async-loaded puzzles
-const puzzlePromiseCache = new Map<string, Promise<Puzzle & { puzzleIndex: number }>>();
+export const LAUNCH_DAY = "2025-10-06";
+export type ChainLength = 4 | 5;
+export type ChainPuzzle = Puzzle & { wordLength: ChainLength; puzzleIndex: number };
 
-// Async version - loads from vault with curated fallback
-export const getDailyPuzzleAsync = async (wordLength: 4 | 5 = 4): Promise<Puzzle & { puzzleIndex: number }> => {
-  const timezone = "America/New_York";
-  const nowNY = toZonedTime(new Date(), timezone);
-  const today = formatInTimeZone(nowNY, timezone, "yyyy-MM-dd");
-  const cacheKey = `${wordLength}-${today}`;
-  
-  // Check cache
-  if (puzzlePromiseCache.has(cacheKey)) {
-    return puzzlePromiseCache.get(cacheKey)!;
-  }
-  
-  const promise = (async () => {
-    try {
-      // Try to load from vault
-      const vaultPuzzle = await loadDailyPuzzle(wordLength, nowNY);
-      
-      // Move cap formula: clamp(minDistance + 4, 10..14)
-      const moveBonus = 4;
-      const maxMoves = Math.min(14, Math.max(10, vaultPuzzle.minDistance + moveBonus));
-      
-      // Mark as used for tracking
-      markPuzzleAsUsed(
-        vaultPuzzle.startWord, 
-        vaultPuzzle.goalWord, 
-        vaultPuzzle.puzzleIndex - 1, 
-        today, 
-        wordLength
-      );
-      
-      return {
-        date: today,
-        startWord: vaultPuzzle.startWord,
-        goalWord: vaultPuzzle.goalWord,
-        wordLength,
-        maxMoves,
-        minDistance: vaultPuzzle.minDistance,
-        puzzleIndex: vaultPuzzle.puzzleIndex - 1, // 0-indexed internally
-      };
-    } catch (err) {
-      console.warn('Failed to load from vault, using curated fallback:', err);
-      // Fall back to sync version
-      return getDailyPuzzle(wordLength);
-    }
-  })();
-  
-  puzzlePromiseCache.set(cacheKey, promise);
-  return promise;
-};
+const pool = (length: ChainLength) => length === 4 ? CURATED_4L_PUZZLES : CURATED_5L_PUZZLES;
 
-// Sync version - uses curated puzzles only (for backward compatibility)
-export const getDailyPuzzle = (wordLength: 4 | 5 = 4): Puzzle & { puzzleIndex: number } => {
-  const timezone = "America/New_York";
-  
-  // Get current date in NY timezone
-  const nowNY = toZonedTime(new Date(), timezone);
-  const todayNY = startOfDay(nowNY);
-  const today = formatInTimeZone(nowNY, timezone, "yyyy-MM-dd");
-  
-  // Get appropriate word set
-  const wordSet = wordLength === 4 ? VALID_WORDS_4 : VALID_WORDS_5;
-  
-  // Use curated pairs with tracking for supported word lengths only
-  const curatedPuzzles = wordLength === 4 ? CURATED_4L_PUZZLES : CURATED_5L_PUZZLES;
-  
-  // Launch date: October 6, 2025 (NY time) is Puzzle #1
-  const launchDateNY = startOfDay(toZonedTime(new Date('2025-10-06T00:00:00'), timezone));
-  const daysSinceStart = Math.max(0, differenceInDays(todayNY, launchDateNY));
-  const rotationIndex = daysSinceStart % curatedPuzzles.length;
-  const candidatePuzzle = curatedPuzzles[rotationIndex];
-  
-  // Use pre-calculated minDist (fallback to runtime calculation if missing)
-  const minDist = candidatePuzzle.minDist || 
-    calculateMinDistance(candidatePuzzle.start, candidatePuzzle.goal, wordSet) || 
-    (wordLength === 4 ? 4 : 5);
-  
-  // Mark this puzzle as used
-  markPuzzleAsUsed(candidatePuzzle.start, candidatePuzzle.goal, rotationIndex, today, wordLength);
-  
-  // Move cap formula: clamp(minDistance + 4, 10..14)
-  const moveBonus = 4;
-  const maxMoves = Math.min(14, Math.max(10, minDist + moveBonus));
-  
+// One offline rotation for all devices. The day number never wraps with the list.
+// The tested minimum is the single-swap baseline, before earned shortcuts.
+export function puzzleForDay(wordLength: ChainLength, date: string, index = getDailySequenceNumber(LAUNCH_DAY, date) - 1): ChainPuzzle {
+  const pairs = pool(wordLength);
+  const pair = pairs[index % pairs.length];
+  const minDistance = pair.minDist ?? calculateDistance(pair.start, pair.goal);
   return {
-    date: today,
-    startWord: candidatePuzzle.start,
-    goalWord: candidatePuzzle.goal,
-    wordLength,
-    maxMoves,
-    minDistance: minDist,
-    // Daily sequence number; the puzzle list may rotate without resetting it.
-    puzzleIndex: daysSinceStart,
+    date, wordLength, startWord: pair.start, goalWord: pair.goal, minDistance,
+    maxMoves: Math.max(10, minDistance + 4), puzzleIndex: index,
   };
-};
+}
 
-// Returns a random curated puzzle that isn't today's daily (by index).
-// Safe to call multiple times — each call picks a fresh random index.
-export const getPracticePuzzle = (
-  wordLength: 4 | 5,
-  excludeIndex?: number
-): Puzzle & { puzzleIndex: number } => {
-  const curatedPuzzles = wordLength === 4 ? CURATED_4L_PUZZLES : CURATED_5L_PUZZLES;
-  const wordSet = wordLength === 4 ? VALID_WORDS_4 : VALID_WORDS_5;
+export const getDailyPuzzle = (length: ChainLength = 4) => puzzleForDay(length, getEasternDateString());
 
-  let idx: number;
-  let attempts = 0;
-  do {
-    idx = Math.floor(Math.random() * curatedPuzzles.length);
-    attempts++;
-  } while (idx === excludeIndex && attempts < 20);
-
-  const p = curatedPuzzles[idx];
-  const minDist =
-    p.minDist ||
-    calculateMinDistance(p.start, p.goal, wordSet) ||
-    (wordLength === 4 ? 4 : 5);
-  const moveBonus = 4;
-  const maxMoves = Math.min(14, Math.max(10, minDist + moveBonus));
-
-  const timezone = "America/New_York";
-  const nowNY = toZonedTime(new Date(), timezone);
-  const today = formatInTimeZone(nowNY, timezone, "yyyy-MM-dd");
-
-  return {
-    date: today,
-    startWord: p.start,
-    goalWord: p.goal,
-    wordLength,
-    maxMoves,
-    minDistance: minDist,
-    puzzleIndex: idx,
-  };
-};
+export function getPracticePuzzle(length: ChainLength, excludeIndex?: number, today = getEasternDateString()) {
+  const daily = puzzleForDay(length, today);
+  const size = pool(length).length;
+  const choices = pool(length).map((_, i) => i).filter(i =>
+    i !== daily.puzzleIndex % size && (excludeIndex === undefined || i !== excludeIndex % size)
+  );
+  return puzzleForDay(length, today, choices[Math.floor(Math.random() * choices.length)]);
+}
 
 export const isValidWord = (word: string, wordLength: number = 4): boolean => {
   const upperWord = word.toUpperCase();
@@ -238,65 +126,60 @@ export const getHints = (attempt: string, goal: string): TileState[] => {
   return hints;
 };
 
-// ---------------------------------------------------------------------------
-// BFS distance cache — keyed by `${wordLength}-${goalWord}`
-// Stores exact graph distance (min word-ladder steps) from every reachable
-// word to the goal.  Built lazily on first move, then O(1) lookups.
-// ---------------------------------------------------------------------------
-const bfsDistanceCache = new Map<string, Map<string, number>>();
+// Index neighbors once per word length. Each wildcard bucket is a clique of
+// valid one-letter changes, shared by the hint search and distance meter.
+const graphs = new Map<number, Map<string, string[]>>();
 
-function buildBFSDistanceMap(goal: string, wordSet: Set<string>): Map<string, number> {
-  const distances = new Map<string, number>();
-  distances.set(goal, 0);
-  const queue: string[] = [goal];
-  const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-  while (queue.length > 0) {
-    const word = queue.shift()!;
-    const dist = distances.get(word)!;
-    for (let i = 0; i < word.length; i++) {
-      for (const letter of LETTERS) {
-        if (letter === word[i]) continue;
-        const neighbor = word.substring(0, i) + letter + word.substring(i + 1);
-        if (wordSet.has(neighbor) && !distances.has(neighbor)) {
-          distances.set(neighbor, dist + 1);
-          queue.push(neighbor);
+export function neighbors(word: string): string[] {
+  let graph = graphs.get(word.length);
+  if (!graph) {
+    const words = word.length === 4 ? VALID_WORDS_4 : VALID_WORDS_5;
+    const groups = new Map<string, string[]>();
+    graph = new Map();
+    for (const w of words) {
+      const adjacent: string[] = [];
+      graph.set(w, adjacent);
+      for (let i = 0; i < w.length; i++) {
+        const key = w.slice(0, i) + "*" + w.slice(i + 1);
+        const group = groups.get(key) ?? [];
+        for (const other of group) {
+          adjacent.push(other);
+          graph.get(other)!.push(w);
         }
+        group.push(w);
+        groups.set(key, group);
       }
     }
+    graphs.set(word.length, graph);
+  }
+  return graph.get(word) ?? [];
+}
+
+const distanceCache = new Map<string, Map<string, number>>();
+
+export function distancesTo(goal: string, blocked = new Set<string>(), commonOnly = false) {
+  const cacheable = !blocked.size && !commonOnly;
+  if (cacheable && distanceCache.has(goal)) return distanceCache.get(goal)!;
+  const common = goal.length === 4 ? CURATED_WORDS_4 : CURATED_WORDS_5;
+  const distances = new Map([[goal, 0]]);
+  const queue = [goal];
+  for (let i = 0; i < queue.length; i++) {
+    const w = queue[i];
+    const next = distances.get(w)! + 1;
+    for (const v of neighbors(w)) {
+      if (distances.has(v) || blocked.has(v) || (commonOnly && !common.has(v))) continue;
+      distances.set(v, next);
+      queue.push(v);
+    }
+  }
+  if (cacheable) {
+    if (distanceCache.size >= 4) distanceCache.delete(distanceCache.keys().next().value);
+    distanceCache.set(goal, distances);
   }
   return distances;
 }
 
-/**
- * Pre-warm the BFS distance cache for a puzzle's goal word.
- * Call this when a new puzzle loads so the first move is instant.
- */
-export const precomputePuzzleDistances = (goal: string, wordLength: 4 | 5): void => {
-  const wordSet = wordLength === 4 ? VALID_WORDS_4 : VALID_WORDS_5;
-  const cacheKey = `${wordLength}-${goal}`;
-  if (!bfsDistanceCache.has(cacheKey)) {
-    bfsDistanceCache.set(cacheKey, buildBFSDistanceMap(goal, wordSet));
-  }
-};
-
-/**
- * True word-ladder graph distance from `word` to `goal`.
- * Returns Infinity when there is no valid path (disconnected graph component).
- * Replaces the old Hamming-distance heuristic which was directionally wrong.
- */
-export const calculateDistance = (word: string, goal: string): number => {
-  if (word === goal) return 0;
-  const wordLength = word.length as 4 | 5;
-  const wordSet = wordLength === 4 ? VALID_WORDS_4 : VALID_WORDS_5;
-  const cacheKey = `${wordLength}-${goal}`;
-
-  if (!bfsDistanceCache.has(cacheKey)) {
-    bfsDistanceCache.set(cacheKey, buildBFSDistanceMap(goal, wordSet));
-  }
-
-  return bfsDistanceCache.get(cacheKey)!.get(word) ?? Infinity;
-};
+export const calculateDistance = (word: string, goal: string) => distancesTo(goal).get(word) ?? Infinity;
 
 export const hasValidNextMove = (
   word: string, 
@@ -399,7 +282,7 @@ export const generateShareText = (
 
   // Format date as "October 6, 2025" in NY timezone
   const timezone = "America/New_York";
-  const formattedDate = formatInTimeZone(new Date(`${date}T12:00:00`), timezone, 'MMMM d, yyyy');
+  const formattedDate = formatInTimeZone(new Date(`${date}T12:00:00Z`), timezone, 'MMMM d, yyyy');
 
   // Header line per spec
   const header = `Morph Chain #${puzzleIndex + 1} – ${formattedDate} (${wordLength}-letter)`;
@@ -425,7 +308,7 @@ export const generateShareText = (
   // Performance badge
   let badge = '';
   if (won && minDistance !== undefined) {
-    if (movesUsed === minDistance) badge = ' 💎';
+    if (movesUsed <= minDistance) badge = ' 💎';
     else if (movesUsed < minDistance + 2) badge = ' ⭐';
   }
   

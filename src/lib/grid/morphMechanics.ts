@@ -25,14 +25,15 @@ export function morphGrid(
   
   // Count current vowels for balancing
   let currentVowels = countVowels(newGrid);
-  const needMoreVowels = currentVowels < MIN_VOWELS_GLOBAL;
-  const needFewerVowels = currentVowels > MAX_VOWELS_GLOBAL;
-  
+
   // Step 1: Replace used tiles with new random letters (with balancing bias)
   for (const coord of usedCoords) {
     const tile = newGrid[coord.row][coord.col];
     
     // Apply balancing bias when generating new letter
+    if (tile.isVowel) currentVowels--;
+    const needMoreVowels = currentVowels < MIN_VOWELS_GLOBAL;
+    const needFewerVowels = currentVowels >= MAX_VOWELS_GLOBAL;
     let shouldBeVowel: boolean;
     if (needMoreVowels) {
       shouldBeVowel = rng.next() < 0.75; // 75% vowels when low
@@ -105,6 +106,9 @@ export function morphGrid(
 }
 
 function applyBalancingCorrections(grid: Tile[][], rng: SeededRandom): void {
+  const vowels = countVowels(grid);
+  if (vowels < MIN_VOWELS_GLOBAL) flipToVowels(grid, MIN_VOWELS_GLOBAL - vowels, rng);
+  if (vowels > MAX_VOWELS_GLOBAL) flipToConsonants(grid, vowels - MAX_VOWELS_GLOBAL, rng);
   // Row/column safety: ensure no vowel-free lines
   ensureRowsHaveVowels(grid, rng);
   ensureColumnsHaveVowels(grid, rng);
@@ -125,7 +129,7 @@ function flipToVowels(grid: Tile[][], count: number, rng: SeededRandom): void {
     }
   }
   
-  // Sort by impact (purple > blue > orange, stabilized > not)
+  // Sort by impact (maxed > charged > fresh, stabilized > not)
   candidates.sort((a, b) => {
     if (a.progress !== b.progress) return b.progress - a.progress;
     if (a.stabilized !== b.stabilized) return a.stabilized ? -1 : 1;
@@ -300,10 +304,7 @@ export function morphPowerRow(
   
   for (let col = 0; col < 5; col++) {
     const tile = newGrid[rowIndex][col];
-    if (tile.isPower) {
-      // Consume the power tile — clear the flag so it doesn't trigger again
-      tile.isPower = false;
-    } else {
+    if (!tile.isPower) {
       tile.char = getRandomLetter(rng.next() < 0.4, rng);
       tile.isVowel = isVowelChar(tile.char);
       tile.morphCount = 0;

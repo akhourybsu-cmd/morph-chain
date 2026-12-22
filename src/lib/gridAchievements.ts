@@ -1,3 +1,4 @@
+import { localData } from "./localData";
 // Achievement system for Morph Grid with tiered progression
 
 export type AchievementTier = 'none' | 'bronze' | 'silver' | 'gold' | 'diamond';
@@ -331,12 +332,22 @@ export interface GridAchievementContext {
   mutationCount: number;
   usedCorner: boolean;
   usedDiagonal: boolean;
+  reusedMaxTile?: boolean;
 }
 
 export const checkGridAchievements = (context: GridAchievementContext): string[] => {
   const earned: string[] = [];
 
+  // Word and path achievements still count on a board that ran out of moves.
+  if (context.wordsSubmitted >= 15) earned.push('word_hunter');
+  if (context.longestWord >= 7) earned.push('long_word_finder');
+  if (context.longestWord >= 9) earned.push('monster_chain');
+  if (context.usedPowerTile) earned.push('power_player');
+  if (context.usedCorner) earned.push('corner_start');
+  if (context.usedDiagonal) earned.push('diagonal_master');
   if (!context.won) return earned;
+
+  if (context.reusedMaxTile === false) earned.push('no_reuse_win');
 
   // First Grid Win
   if (context.totalWins === 1) {
@@ -368,39 +379,9 @@ export const checkGridAchievements = (context: GridAchievementContext): string[]
     earned.push('speed_demon');
   }
 
-  // Word Hunter - 15+ words
-  if (context.wordsSubmitted >= 15) {
-    earned.push('word_hunter');
-  }
-
   // Minimalist - only 6 words
   if (context.wordsSubmitted <= 6) {
     earned.push('minimalist');
-  }
-
-  // Long Word Finder - 7+ letter word
-  if (context.longestWord >= 7) {
-    earned.push('long_word_finder');
-  }
-
-  // Monster Chain - 9+ letter word
-  if (context.longestWord >= 9) {
-    earned.push('monster_chain');
-  }
-
-  // Power Player - used power tile
-  if (context.usedPowerTile) {
-    earned.push('power_player');
-  }
-
-  // Corner Conqueror
-  if (context.usedCorner) {
-    earned.push('corner_start');
-  }
-
-  // Diagonal Master
-  if (context.usedDiagonal) {
-    earned.push('diagonal_master');
   }
 
   return earned;
@@ -412,13 +393,14 @@ const GRID_TIERED_PROGRESS_KEY = 'grid_tiered_progress';
 export const saveGridAchievements = (achievementIds: string[]): void => {
   const existing = getGridAchievements();
   const combined = new Set([...existing, ...achievementIds]);
-  localStorage.setItem(GRID_ACHIEVEMENTS_KEY, JSON.stringify([...combined]));
+  localData.setItem(GRID_ACHIEVEMENTS_KEY, JSON.stringify([...combined]));
 };
 
 export const getGridAchievements = (): string[] => {
   try {
-    const stored = localStorage.getItem(GRID_ACHIEVEMENTS_KEY);
-    return stored ? JSON.parse(stored) : [];
+    const stored = localData.getItem(GRID_ACHIEVEMENTS_KEY);
+    const ids = stored && JSON.parse(stored);
+    return Array.isArray(ids) ? ids : [];
   } catch {
     return [];
   }
@@ -470,7 +452,7 @@ export const getDefaultTieredProgress = (): TieredProgress => ({
 
 export const loadTieredProgress = (): TieredProgress => {
   try {
-    const stored = localStorage.getItem(GRID_TIERED_PROGRESS_KEY);
+    const stored = localData.getItem(GRID_TIERED_PROGRESS_KEY);
     if (stored) {
       return { ...getDefaultTieredProgress(), ...JSON.parse(stored) };
     }
@@ -481,7 +463,7 @@ export const loadTieredProgress = (): TieredProgress => {
 };
 
 export const saveTieredProgress = (progress: TieredProgress): void => {
-  localStorage.setItem(GRID_TIERED_PROGRESS_KEY, JSON.stringify(progress));
+  localData.setItem(GRID_TIERED_PROGRESS_KEY, JSON.stringify(progress));
 };
 
 export const updateTieredProgress = (update: Partial<TieredProgress>): TieredProgress => {

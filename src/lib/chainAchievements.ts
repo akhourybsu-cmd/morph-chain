@@ -1,3 +1,4 @@
+import { localData } from "./localData";
 // Achievement system for Morph Chain
 export interface Achievement {
   id: string;
@@ -42,7 +43,7 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   perfect_solve: {
     id: 'perfect_solve',
     title: 'Perfect Solve',
-    description: 'Solve a puzzle at minimum distance',
+    description: 'Match or beat the shortest single-swap route',
     icon: '💎',
     flavorText: 'Optimal path found!',
   },
@@ -285,14 +286,14 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   vowel_master: {
     id: 'vowel_master',
     title: 'Vowel Master',
-    description: 'Win a puzzle by only changing vowels',
+    description: 'Win after inserting at least three vowels',
     icon: '🔤',
     flavorText: 'AEIOU expert!',
   },
   consonant_king: {
     id: 'consonant_king',
     title: 'Consonant King',
-    description: 'Win a puzzle by only changing consonants',
+    description: 'Win after inserting at least four consonants',
     icon: '👑',
     flavorText: 'BCDFG master!',
   },
@@ -377,6 +378,8 @@ export interface ChainAchievementContext {
   totalWins: number;
   wordLength: 4 | 5;
   wonBothToday: boolean;
+  bothUnderPar?: boolean;
+  bothHard?: boolean;
   timeElapsedSeconds: number;
   hadWorseMove: boolean;
   // Extended tracking
@@ -391,8 +394,8 @@ export interface ChainAchievementContext {
   wonOnSaturday?: boolean;
   wonOnSunday?: boolean;
   usedPalindrome?: boolean;
-  onlyChangedVowels?: boolean;
-  onlyChangedConsonants?: boolean;
+  vowelsAdded?: number;
+  consonantsAdded?: number;
 }
 
 export const checkChainAchievements = (context: ChainAchievementContext): string[] => {
@@ -420,7 +423,7 @@ export const checkChainAchievements = (context: ChainAchievementContext): string
     earned.push('par_buster');
   }
 
-  if (context.movesUsed === context.minDistance) {
+  if (context.movesUsed <= context.minDistance) {
     earned.push('perfect_solve');
   }
 
@@ -532,7 +535,9 @@ export const checkChainAchievements = (context: ChainAchievementContext): string
     earned.push('night_owl');
   }
 
-  if (context.hardMode && context.wonBothToday) {
+  if (context.bothUnderPar) earned.push("daily_sweep");
+
+  if (context.bothHard) {
     earned.push('hard_mode_both');
   }
 
@@ -546,7 +551,7 @@ export const checkChainAchievements = (context: ChainAchievementContext): string
     earned.push('hard_mode_hero');
   }
 
-  if (context.hardMode && context.movesUsed === context.minDistance) {
+  if (context.hardMode && context.movesUsed <= context.minDistance) {
     earned.push('hard_mode_perfect');
   }
 
@@ -559,11 +564,11 @@ export const checkChainAchievements = (context: ChainAchievementContext): string
   }
 
   // === SPECIAL WORDS ===
-  if (context.onlyChangedVowels) {
+  if ((context.vowelsAdded ?? 0) >= 3) {
     earned.push('vowel_master');
   }
 
-  if (context.onlyChangedConsonants) {
+  if ((context.consonantsAdded ?? 0) >= 4) {
     earned.push('consonant_king');
   }
 
@@ -606,13 +611,14 @@ const CHAIN_ACHIEVEMENTS_KEY = 'chain_achievements';
 export const saveChainAchievements = (achievementIds: string[]): void => {
   const existing = getChainAchievements();
   const combined = new Set([...existing, ...achievementIds]);
-  localStorage.setItem(CHAIN_ACHIEVEMENTS_KEY, JSON.stringify([...combined]));
+  localData.setItem(CHAIN_ACHIEVEMENTS_KEY, JSON.stringify([...combined]));
 };
 
 export const getChainAchievements = (): string[] => {
   try {
-    const stored = localStorage.getItem(CHAIN_ACHIEVEMENTS_KEY);
-    return stored ? JSON.parse(stored) : [];
+    const stored = localData.getItem(CHAIN_ACHIEVEMENTS_KEY);
+    const ids = stored && JSON.parse(stored);
+    return Array.isArray(ids) ? ids : [];
   } catch {
     return [];
   }

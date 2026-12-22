@@ -1,9 +1,13 @@
+import { localData } from "./localData";
 // Grid-specific storage for stats and leaderboard
+import type { Tile } from './grid/gridGenerator';
 import { loadTieredProgress, saveTieredProgress, TieredProgress, getMedalForMoves, MedalType } from './gridAchievements';
 
 export interface SubmittedWord {
   word: string;
   timestamp: number;
+  score?: number;
+  bonus?: number;
 }
 
 export interface GridLBEntry {
@@ -29,12 +33,14 @@ export interface GridStats {
   gamesCompleted: number;
   gamesLost: number;
   bestMoves: number | null;
+  bestScore: number;
   bestMovesDate: string | null;
   avgMovesCompleted: number | null;
   medianMovesCompleted: number | null;
   completionRate: number;
   longestWord: string | null;
   mostUsedLetter: string | null;
+  letterCounts?: Record<string, number>;
   totalWordsAllGames: number;
   totalPowerUses: number;
   totalStabilizedFreed: number;
@@ -43,6 +49,7 @@ export interface GridStats {
   maxStreakDays: number;
   lastPlayedDate: string | null;
   lastWinDate: string | null;
+  lastLossDate?: string;
   completedGames: Array<{
     dateSeed: string;
     moves: number;
@@ -71,32 +78,12 @@ const DEFAULT_MEDALS: MedalCounts = {
 };
 
 export const loadGridStats = (): GridStats => {
-  try {
-    const saved = localStorage.getItem(GRID_STATS_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      // Ensure new fields have defaults, merge medals separately
-      const mergedMedals = { ...DEFAULT_MEDALS, ...(parsed.medals || {}) };
-      return {
-        gamesLost: 0,
-        maxStreakDays: 0,
-        lastWinDate: null,
-        totalCascadeUpgrades: 0,
-        sixLetterWords: 0,
-        sevenPlusLetterWords: 0,
-        ...parsed,
-        medals: mergedMedals,
-      };
-    }
-  } catch (e) {
-    console.error('Error loading Grid stats:', e);
-  }
-  
-  return {
+  const defaults: GridStats = {
     gamesPlayed: 0,
     gamesCompleted: 0,
     gamesLost: 0,
     bestMoves: null,
+    bestScore: 0,
     bestMovesDate: null,
     avgMovesCompleted: null,
     medianMovesCompleted: null,
@@ -117,11 +104,16 @@ export const loadGridStats = (): GridStats => {
     sevenPlusLetterWords: 0,
     medals: { ...DEFAULT_MEDALS },
   };
+  try {
+    const parsed = JSON.parse(localData.getItem(GRID_STATS_KEY) ?? "null");
+    if (!parsed) return defaults;
+    return { ...defaults, ...parsed, medals: { ...defaults.medals, ...parsed.medals } };
+  } catch { return defaults; }
 };
 
 export const saveGridStats = (stats: GridStats): void => {
   try {
-    localStorage.setItem(GRID_STATS_KEY, JSON.stringify(stats));
+    localData.setItem(GRID_STATS_KEY, JSON.stringify(stats));
   } catch (e) {
     console.error('Error saving Grid stats:', e);
   }
@@ -129,7 +121,7 @@ export const saveGridStats = (stats: GridStats): void => {
 
 export const loadGridAlias = (): string | null => {
   try {
-    return localStorage.getItem(GRID_ALIAS_KEY);
+    return localData.getItem(GRID_ALIAS_KEY);
   } catch (e) {
     console.error('Error loading Grid alias:', e);
     return null;
@@ -138,7 +130,7 @@ export const loadGridAlias = (): string | null => {
 
 export const saveGridAlias = (alias: string): void => {
   try {
-    localStorage.setItem(GRID_ALIAS_KEY, alias);
+    localData.setItem(GRID_ALIAS_KEY, alias);
   } catch (e) {
     console.error('Error saving Grid alias:', e);
   }
@@ -146,7 +138,7 @@ export const saveGridAlias = (alias: string): void => {
 
 export const loadGridLeaderboard = (dateSeed: string): GridLBEntry[] => {
   try {
-    const saved = localStorage.getItem(`${GRID_LEADERBOARD_KEY}_${dateSeed}`);
+    const saved = localData.getItem(`${GRID_LEADERBOARD_KEY}_${dateSeed}`);
     if (saved) {
       return JSON.parse(saved);
     }
@@ -158,7 +150,7 @@ export const loadGridLeaderboard = (dateSeed: string): GridLBEntry[] => {
 
 export const saveGridLeaderboard = (dateSeed: string, entries: GridLBEntry[]): void => {
   try {
-    localStorage.setItem(`${GRID_LEADERBOARD_KEY}_${dateSeed}`, JSON.stringify(entries));
+    localData.setItem(`${GRID_LEADERBOARD_KEY}_${dateSeed}`, JSON.stringify(entries));
   } catch (e) {
     console.error('Error saving Grid leaderboard:', e);
   }
@@ -220,9 +212,10 @@ export const recordGridPlayStart = (dateSeed: string): void => {
     // Only increment if new date
     if (stats.lastPlayedDate !== dateSeed) {
       stats.gamesPlayed += 1;
+      stats.completionRate = stats.gamesCompleted / stats.gamesPlayed;
       stats.lastPlayedDate = dateSeed;
       saveGridStats(stats);
-      console.log(`Grid play started for ${dateSeed}, games played: ${stats.gamesPlayed}`);
+
     }
   } catch (e) {
     console.error('Error recording Grid play start:', e);
@@ -255,7 +248,7 @@ export const recordGridSubmit = (word: string, usedPower: boolean, stabilizedFre
     }
     
     // Track most used letter across all words
-    const letters: Record<string, number> = {};
+    const letters = stats.letterCounts ??= {};
     for (const char of word.toUpperCase()) {
       letters[char] = (letters[char] || 0) + 1;
     }
@@ -313,13 +306,15 @@ export const recordGridWin = (payload: {
     const stats = loadGridStats();
     const alias = loadGridAlias();
     
+    if (stats.lastWinDate === payload.dateSeed) return;
     stats.gamesCompleted += 1;
+    stats.bestScore = Math.max(stats.bestScore, payload.score ?? 0);
     
     // Update best moves
     if (stats.bestMoves === null || payload.moves < stats.bestMoves) {
       stats.bestMoves = payload.moves;
       stats.bestMovesDate = payload.dateSeed;
-      console.log(`New best moves record: ${payload.moves} on ${payload.dateSeed}`);
+
     }
     
     // Add to completed games
@@ -365,14 +360,14 @@ export const recordGridWin = (payload: {
     const medal = getMedalForMoves(payload.moves, true);
     if (medal !== 'none') {
       stats.medals[medal] += 1;
-      console.log(`Medal awarded: ${medal} for ${payload.moves} moves`);
+
     }
     
     stats.lastWinDate = today;
     stats.lastPlayedDate = today;
     
     saveGridStats(stats);
-    console.log(`Grid win recorded: ${payload.moves} moves, streak: ${stats.streakDays} days, medal: ${medal}`);
+
     
     // Update tiered progress
     const tiered = loadTieredProgress();
@@ -425,6 +420,8 @@ export const recordGridLoss = (payload: {
   try {
     const stats = loadGridStats();
     
+    if (stats.lastLossDate === payload.dateSeed) return;
+    stats.lastLossDate = payload.dateSeed;
     stats.gamesLost = (stats.gamesLost || 0) + 1;
     
     // Reset streak on loss
@@ -434,7 +431,7 @@ export const recordGridLoss = (payload: {
     stats.completionRate = stats.gamesPlayed > 0 ? stats.gamesCompleted / stats.gamesPlayed : 0;
     
     saveGridStats(stats);
-    console.log(`Grid loss recorded: ${payload.purpleCount}/25 purple in ${payload.moves} moves`);
+
     
     // Reset streak in tiered progress
     const tiered = loadTieredProgress();
@@ -446,8 +443,8 @@ export const recordGridLoss = (payload: {
 };
 
 export interface GridGameState {
-  grid: any[][];
-  selected: any[];
+  grid: Tile[][];
+  selected: Tile[];
   submittedWords: SubmittedWord[];
   moves: number;
   purpleCount: number;
@@ -459,11 +456,19 @@ export interface GridGameState {
   isWin?: boolean;
   score?: number;
   rngState?: number;
+  route?: number[];
+  hintsUsed?: number;
+  hintedAt?: number;
+  usedPowerTile?: boolean;
+  usedCorner?: boolean;
+  usedDiagonal?: boolean;
+  reusedMaxTile?: boolean;
+  awards?: string[];
 }
 
 export const saveGridGameState = (state: GridGameState): void => {
   try {
-    localStorage.setItem(`${GRID_GAME_STATE_KEY}_${state.dailySeed}`, JSON.stringify(state));
+    localData.setItem(`${GRID_GAME_STATE_KEY}_${state.dailySeed}`, JSON.stringify(state));
   } catch (e) {
     console.error('Error saving Grid game state:', e);
   }
@@ -471,7 +476,7 @@ export const saveGridGameState = (state: GridGameState): void => {
 
 export const loadGridGameState = (dateSeed: string): GridGameState | null => {
   try {
-    const saved = localStorage.getItem(`${GRID_GAME_STATE_KEY}_${dateSeed}`);
+    const saved = localData.getItem(`${GRID_GAME_STATE_KEY}_${dateSeed}`);
     if (saved) {
       return JSON.parse(saved);
     }
@@ -483,19 +488,19 @@ export const loadGridGameState = (dateSeed: string): GridGameState | null => {
 
 export const clearGridGameState = (dateSeed: string): void => {
   try {
-    localStorage.removeItem(`${GRID_GAME_STATE_KEY}_${dateSeed}`);
+    localData.removeItem(`${GRID_GAME_STATE_KEY}_${dateSeed}`);
   } catch (e) {
     console.error('Error clearing Grid game state:', e);
   }
 };
 
 export const resetGridStats = (): void => {
-  localStorage.removeItem(GRID_STATS_KEY);
+  localData.removeItem(GRID_STATS_KEY);
   // Clear all leaderboard entries
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
     if (key?.startsWith(GRID_LEADERBOARD_KEY)) {
-      localStorage.removeItem(key);
+      localData.removeItem(key);
     }
   }
 };

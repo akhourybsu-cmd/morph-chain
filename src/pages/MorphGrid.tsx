@@ -1,236 +1,265 @@
-import { useEffect, useState, useCallback } from 'react';
-import { useGridStore } from '@/stores/gridStore';
-import { loadDictionary, isDictionaryLoaded } from '@/lib/grid/dictionary';
-import { GridView } from '@/components/grid/GridView';
-import { WordPreview } from '@/components/grid/WordPreview';
-import { ScoreDisplay } from '@/components/grid/ScoreDisplay';
-import { GameControls } from '@/components/grid/GameControls';
-import { EndScreen } from '@/components/grid/EndScreen';
-import { HowToPlayModal } from '@/components/grid/HowToPlayModal';
-import { GridLogo } from '@/components/GridLogo';
-import { GridMenuSheet } from '@/components/grid/GridMenuSheet';
-import { WordLengthTracker } from '@/components/grid/WordLengthTracker';
-import { WordCelebration } from '@/components/grid/WordCelebration';
-import { GridThemeToggle } from '@/components/grid/GridThemeToggle';
-import { GridAchievementPopup } from '@/components/grid/GridAchievementPopup';
-import { Button } from '@/components/ui/button';
-import { HelpCircle, Volume2, VolumeX } from 'lucide-react';
-import { formatInTimeZone } from 'date-fns-tz';
-import { toast } from 'sonner';
-import { useGridLayout } from '@/hooks/useGridLayout';
-import { useGridSettings } from '@/hooks/useGridSettings';
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ArrowRight, Check, ChevronRight, Eraser, Lightbulb, List, Medal, RotateCcw, Sparkles, Zap } from "lucide-react";
+import { NextDaily, Result, RoundTitle, type PlayProps } from "@/components/play/Club";
+import { loadDictionary, isDictionaryLoaded } from "@/lib/grid/dictionary";
+import { playBacktrack, playInvalidMove, playTileSelect, playWordSubmit } from "@/lib/grid/audioManager";
+import { playWin, playLose } from "@/lib/chain/audioManager";
+import { adjacent, advanceGrid, GRID_LIMIT, gridError, openGrid, wordOn, type GridRound } from "@/lib/grid/round";
+import { loadGridGameState, saveGridGameState, type GridGameState } from "@/lib/gridStorage";
+import { getMedalForMoves, MEDAL_CONFIGS } from "@/lib/gridAchievements";
+import { readLocal, recordGrid, saveLocal } from "@/lib/records";
 
-const MorphGrid = () => {
-  const { initializeGame, isEnded, dailySeed, submittedWords, newAchievements, clearNewAchievements } = useGridStore();
-  const { settings, updateSetting } = useGridSettings();
-  const [isLoading, setIsLoading] = useState(true);
-  const [showHowToPlay, setShowHowToPlay] = useState(false);
-  const [showEndScreen, setShowEndScreen] = useState(false);
-  const [achievementQueue, setAchievementQueue] = useState<string[]>([]);
-  const [currentAchievement, setCurrentAchievement] = useState<string | null>(null);
-  
-  // Calculate responsive grid layout
-  useGridLayout();
-  
+const practiceKey = "morph.practice.grid";
+const newSeed = () => "practice-" + Date.now() + "-" + Math.random();
+
+export default function GridPage(props: PlayProps) {
+  const [params, setParams] = useSearchParams();
+  const practice = params.get("mode") === "practice";
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
-    const init = async () => {
-      try {
-        await loadDictionary();
-        
-        if (!isDictionaryLoaded()) {
-          toast.error('Failed to load dictionary');
-          return;
-        }
-        
-        const timezone = "America/New_York";
-        const today = formatInTimeZone(new Date(), timezone, 'yyyy-MM-dd');
-        
-        initializeGame(today);
-        setIsLoading(false);
-      } catch (error) {
-        console.error('Failed to initialize game:', error);
-        toast.error('Failed to start game');
-      }
-    };
-    
-    init();
-  }, [initializeGame]);
-  
-  // Auto-show end screen if game is already ended (returning to completed daily)
-  useEffect(() => {
-    if (isEnded && !isLoading) {
-      setShowEndScreen(true);
+    function refresh(event: StorageEvent) {
+      if (!practice && event.key === "morphGrid_gameState_" + props.day) setRevision(v => v + 1);
     }
-  }, [isEnded, isLoading]);
-  
-  // Handle new achievements
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, [practice, props.day]);
+  const [ready, setReady] = useState(isDictionaryLoaded);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (newAchievements.length > 0) {
-      setAchievementQueue(newAchievements);
-      clearNewAchievements();
-    }
-  }, [newAchievements, clearNewAchievements]);
-  
-  // Process achievement queue
-  useEffect(() => {
-    if (achievementQueue.length > 0 && !currentAchievement) {
-      setCurrentAchievement(achievementQueue[0]);
-      setAchievementQueue(prev => prev.slice(1));
-    }
-  }, [achievementQueue, currentAchievement]);
-  
-  const handleAchievementComplete = useCallback(() => {
-    setCurrentAchievement(null);
-  }, []);
-  
-  if (isLoading) {
-    return (
-      <div 
-        className="min-h-svh flex items-center justify-center"
-        style={{ background: 'hsl(var(--grid-page-bg))' }}
-      >
-        <div className="text-center">
-          <div className="text-2xl font-playfair font-semibold mb-2 text-[hsl(var(--grid-text-primary))]">
-            Loading Morph Grid...
-          </div>
-          <div className="text-[hsl(var(--grid-text-muted))] font-inter">Preparing today's puzzle</div>
-        </div>
-      </div>
-    );
+    if (!ready && !failed) loadDictionary().then(() => setReady(true)).catch(() => setFailed(true));
+  }, [ready, failed]);
+
+  function change(free: boolean) {
+    setParams(free ? { mode: "practice" } : {}, { replace: true });
   }
-  
-  return (
-    <div 
-      className="min-h-dvh max-h-dvh flex flex-col overflow-hidden max-w-xl mx-auto relative"
-      style={{
-        paddingTop: 'env(safe-area-inset-top)',
-        background: 'hsl(var(--grid-page-bg))'
-      }}
-    >
-      {/* Header - NYT Style */}
-      <header 
-        className="h-14 md:h-16 border-b flex-shrink-0"
-        style={{ 
-          borderColor: 'hsl(var(--grid-card-border))',
-          background: 'hsl(var(--grid-page-bg))'
-        }}
-      >
-        <div className="px-3 md:px-4 h-full flex items-center">
-          {/* Left: Menu + Theme Toggle */}
-          <div className="flex items-center gap-1">
-            <GridMenuSheet />
-            <GridThemeToggle />
-          </div>
-          
-          {/* Center spacer */}
-          <div className="flex-1" />
-          
-          {/* Center: Logo */}
-          <GridLogo />
-          
-          {/* Center spacer */}
-          <div className="flex-1" />
-          
-          {/* Right: Sound + Help */}
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => updateSetting('soundEnabled', !settings.soundEnabled)}
-              aria-label={settings.soundEnabled ? "Mute sound" : "Unmute sound"}
-              className="h-9 w-9 md:h-10 md:w-10 text-[hsl(var(--grid-text-secondary))] hover:text-[hsl(var(--grid-text-primary))] hover:bg-[hsl(var(--grid-pill-bg))]"
-            >
-              {settings.soundEnabled ? (
-                <Volume2 className="w-4 h-4 md:w-5 md:h-5" />
-              ) : (
-                <VolumeX className="w-4 h-4 md:w-5 md:h-5" />
-              )}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setShowHowToPlay(true)}
-              aria-label="How to play"
-              className="h-9 w-9 md:h-10 md:w-10 text-[hsl(var(--grid-text-secondary))] hover:text-[hsl(var(--grid-text-primary))] hover:bg-[hsl(var(--grid-pill-bg))]"
-            >
-              <HelpCircle className="w-4 h-4 md:w-5 md:h-5" />
-            </Button>
-          </div>
-        </div>
-      </header>
-      
-      {/* Info Strip - NYT Style */}
-      <div 
-        className="h-10 border-b px-2 md:px-4 flex justify-center items-center gap-1.5 md:gap-3 text-xs md:text-sm flex-shrink-0 flex-nowrap whitespace-nowrap"
-        style={{ 
-          borderColor: 'hsl(var(--grid-divider))',
-          background: 'hsl(var(--grid-card-bg))'
-        }}
-      >
-        <span className="text-[hsl(var(--grid-text-muted))] font-inter">#{dailySeed}</span>
-        <span className="text-[hsl(var(--grid-divider))]">·</span>
-        <ScoreDisplay compact />
-      </div>
-      
-      {/* Main Game - Centered grid */}
-      <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
-        <div className="flex-1 flex items-center justify-center px-4 md:px-6 py-4 md:py-6">
-          <GridView />
-        </div>
-      </main>
-      
-      {/* Bottom Controls Card - NYT Style */}
-      <div 
-        className="border-t px-4 md:px-6 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-4 flex flex-col gap-3 flex-shrink-0"
-        style={{ 
-          borderColor: 'hsl(var(--grid-card-border))',
-          background: 'hsl(var(--grid-card-bg))'
-        }}
-      >
-        {/* Word Length Tracker */}
-        <WordLengthTracker submittedWords={submittedWords} />
-        
-        {/* Color Legend - NYT Style */}
-        <div className="flex items-center justify-center gap-3 text-xs font-inter text-[hsl(var(--grid-text-muted))]">
-          <span>Progress:</span>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1">
-              <div className="w-4 h-4 rounded bg-[hsl(var(--grid-tier1))]" />
-              <span>Tier 1</span>
-            </div>
-            <span>→</span>
-            <div className="flex items-center gap-1">
-              <div className="w-4 h-4 rounded bg-[hsl(var(--grid-tier2))]" />
-              <span>Tier 2</span>
-            </div>
-            <span>→</span>
-            <div className="flex items-center gap-1">
-              <div className="w-4 h-4 rounded bg-[hsl(var(--grid-tier3))]" />
-              <span>Tier 3</span>
-            </div>
-          </div>
-        </div>
-        
-        <WordPreview />
-        <GameControls />
-      </div>
-      
-      {/* Word Celebration Overlay */}
-      <WordCelebration />
-      
-      {/* Achievement Popup */}
-      {currentAchievement && (
-        <GridAchievementPopup 
-          achievementId={currentAchievement} 
-          onComplete={handleAchievementComplete} 
-        />
-      )}
-      
-      {/* Modals */}
-      <HowToPlayModal open={showHowToPlay} onClose={() => setShowHowToPlay(false)} />
-      <EndScreen open={showEndScreen} onClose={() => setShowEndScreen(false)} />
-    </div>
-  );
-};
+  function shuffle() {
+    saveLocal(practiceKey, openGrid(newSeed()));
+    setRevision(v => v + 1);
+    change(true);
+  }
+  if (!ready) return <main className="loading" role="status">{failed ? <>
+    The Grid dictionary couldn’t load. Your saved board is safe.
+    <button className="subtle" onClick={() => setFailed(false)}>Try again</button>
+  </> : "Shuffling letters…"}</main>;
+  return <GridBoard {...props} key={[practice, revision].join("-")} practice={practice} change={change} shuffle={shuffle} />;
+}
 
-export default MorphGrid;
+function GridBoard({ day, number, sound, help, practice, change, shuffle }: PlayProps & {
+  practice: boolean; change: (practice: boolean) => void; shuffle: () => void;
+}) {
+  const [round, setRound] = useState(() => {
+    const saved = practice ? readLocal<GridGameState>(practiceKey) : loadGridGameState(day);
+    return openGrid(practice ? saved?.dailySeed ?? newSeed() : day, saved);
+  });
+  const [result, setResult] = useState(round.isEnded);
+  useEffect(() => {
+    if (practice) saveLocal(practiceKey, round);
+  }, [practice, round]);
+  const [path, setPath] = useState<number[]>([]);
+  const [bonus, setBonus] = useState<number[]>([]);
+  const [error, setError] = useState("");
+  const pointer = useRef<{ id: number; at: number } | null>(null);
+  const { grid, score, submittedWords, isWin, isEnded, purpleCount, moves, hintsUsed } = round;
+  const tiles = grid.flat();
+  const last = submittedWords[moves - 1];
+  const left = GRID_LIMIT - moves;
+  const word = wordOn(grid, path);
+  const hinted = round.hintedAt === moves;
+  const medal = MEDAL_CONFIGS[getMedalForMoves(moves, isWin)].label;
+  const cascade = Math.min(3, word.length - 4, tiles.filter((t, p) => !path.includes(p) && t.progress < 2).length);
+  const status = word ? word + (cascade > 0 ? "  ·  +" + cascade + " cascade" : "") :
+    last ? last.word + "  +" + last.score + " pts" + (last.bonus ? "  ·  +" + last.bonus + " cascade" : "") :
+    "Trace 4+ letters. Max all 25 tiles to win.";
+  const share = [
+    "Morph Grid " + (practice ? "Practice" : "#" + number),
+    isWin ? medal + " · " + moves + " moves" : purpleCount + "/25 tiles maxed",
+    score + " points · " + hintsUsed + " hints",
+    grid.map(row => row.map(t => ["⬜", "🟩", "🟪"][t.progress]).join("")).join("\n"),
+    window.location.origin + "/grid",
+  ].join("\n");
+
+  function resetSelection() {
+    setError("");
+    setPath([]);
+    pointer.current = null;
+  }
+
+  function select(p: number, dragging: boolean) {
+    if (isEnded) return;
+    setError("");
+    const previous = path.indexOf(p);
+    if (previous >= 0) {
+      if (dragging && previous !== path.length - 2) return;
+      setPath(path.slice(0, previous === path.length - 1 ? previous : previous + 1));
+      if (sound) playBacktrack();
+      return;
+    }
+    if (path.length && !adjacent(p, path[path.length - 1])) {
+      if (!dragging) setError("Choose a neighbor or clear the path.");
+      return;
+    }
+    if (sound) playTileSelect(path.length);
+    setPath([...path, p]);
+  }
+
+  function trace(event: PointerEvent<HTMLDivElement>, start = false) {
+    if (isEnded || !event.isPrimary || (!start && event.pointerId !== pointer.current?.id)) return;
+    if (start && event.button !== 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - rect.left) * 5 / rect.width;
+    const y = (event.clientY - rect.top) * 5 / rect.height;
+    if (x < 0 || y < 0 || x >= 5 || y >= 5) return;
+    // An inset hit region keeps diagonal swipes from catching a corner.
+    if (!start && Math.hypot(x % 1 - .5, y % 1 - .5) > .46) return;
+    const p = Math.floor(y) * 5 + Math.floor(x);
+    if (start) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } else if (pointer.current?.at === p) return;
+    pointer.current = { id: event.pointerId, at: p };
+    select(p, !start);
+  }
+
+  function boardChanged() {
+    if (practice) return false;
+    const stored = loadGridGameState(day);
+    if (!stored || (stored.moves <= moves && !stored.isEnded && (stored.hintsUsed ?? 0) <= hintsUsed)) return false;
+    const updated = openGrid(day, stored);
+    resetSelection();
+    setRound(updated);
+    setResult(updated.isEnded);
+    setError("Board updated in another tab.");
+    return true;
+  }
+
+  function reveal() {
+    if (isEnded || boardChanged()) return;
+    resetSelection();
+    setPath(round.route);
+    const next = { ...round, hintsUsed: hintsUsed + Number(!hinted), hintedAt: moves };
+    setRound(next);
+    if (!practice) saveGridGameState(next);
+  }
+
+  function submit() {
+    if (isEnded || boardChanged()) return;
+    const invalid = gridError(round, path);
+    if (invalid) {
+      setError(invalid);
+      if (sound) playInvalidMove();
+      return;
+    }
+    const step = advanceGrid(round, path)!;
+    resetSelection();
+    setBonus(step.bonus);
+    const next = step.next;
+    if (practice) setRound(next);
+    else {
+      setRound(recordGrid(step));
+      if (next.isEnded) {
+        void import("@/integrations/supabase/gridSession").then(m => m.upsertGridSession({
+          date_local: day, session_id: day + "-" + next.startTime, moves: next.moves, words_used: next.moves,
+          time_to_complete_ms: Date.now() - next.startTime, completed: true, won: next.isWin,
+        })).catch(() => { /* The local result is already saved. */ });
+      }
+    }
+    if (sound) {
+      if (next.isWin) playWin();
+      else if (next.isEnded) playLose();
+      else playWordSubmit(word.length);
+    }
+    if (next.isEnded) setResult(true);
+  }
+
+  useEffect(() => {
+    function keydown(e: KeyboardEvent) {
+      if (isEnded || document.querySelector("dialog[open]") || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === "Escape") resetSelection();
+      else if (e.key === "Backspace") { setPath(p => p.slice(0, -1)); setError(""); }
+      else if (e.key === "Enter" && !e.repeat && !(e.target instanceof HTMLButtonElement) &&
+        !(e.target instanceof HTMLAnchorElement) && path.length) submit();
+      else return;
+      e.preventDefault();
+    }
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  });
+
+  return <main className="arena grid">
+    <RoundTitle game="grid" number={number} practice={practice} change={change} newRound={shuffle} help={() => help("grid")} />
+    <div className="play-area">
+      <section className="board grid-board" aria-label="Grid board">
+        <div className="meter">
+          <div className={left <= 3 ? "warning" : ""}><b>{left}</b>Moves left</div>
+          <div><b>{purpleCount}<span>/25</span></b>Tiles maxed</div>
+          <div><b key={score}>{score}</b>Points</div>
+        </div>
+        <div className="charge-track" aria-label="Charge progress">
+          <i style={{ width: tiles.reduce((s, t) => s + 2 * t.progress, 0) + "%" }} />
+        </div>
+        <div className="grid-mat">
+          <div className="tile-grid" onPointerDown={e => trace(e, true)} onPointerMove={e => trace(e)}
+            onPointerUp={() => { pointer.current = null; }} onPointerCancel={() => { pointer.current = null; }}
+            onContextMenu={e => e.preventDefault()}>
+            {tiles.map((tile, i) => {
+              const picked = path.includes(i);
+              return <button key={i} aria-label={tile.char + ", row " + (tile.row + 1) + ", column " + (tile.col + 1) +
+                ", tier " + (tile.progress + 1) + (tile.isPower ? ", lightning" : "")}
+                className={"cell tier-" + tile.progress + (picked ? " picked" : "")}
+                disabled={isEnded} aria-pressed={picked} onClick={e => { if (e.detail === 0) select(i, false); }}>
+                <b key={tile.char}>{tile.char}</b>
+                <span className="level">{tile.progress === 2 ? <Check /> : tile.progress === 1 ? "•" : ""}</span>
+                {tile.isPower && <Zap className="bolt" fill="#ffda52" />}
+                {picked && <small>{path.indexOf(i) + 1}</small>}
+                {bonus.includes(i) && <span key={moves} className="pop">+1</span>}
+              </button>;
+            })}
+            <svg className="trace" aria-hidden="true" viewBox="0 0 500 500">
+              <polyline points={path.map(p => ((p % 5) * 100 + 50) + "," + (Math.floor(p / 5) * 100 + 50)).join(" ")} />
+            </svg>
+          </div>
+        </div>
+        <div className={"feedback " + (error ? "warning shake" : path.length ? "spelling" : "")} role="status">
+          {error || status}
+        </div>
+        {isEnded ? <button className="primary" onClick={() => setResult(true)}>View results <ChevronRight /></button> :
+          <div className="actions">
+            <button className="subtle" disabled={!path.length} onClick={resetSelection}><Eraser /> Clear</button>
+            <button className="subtle" disabled={!practice && hintsUsed >= 3 && !hinted} onClick={reveal}>
+              <Lightbulb />{hinted ? "Repeat" : practice ? "Hint" : "Hint · " + (3 - hintsUsed)}
+            </button>
+            <button className="primary" disabled={path.length < 4} onClick={submit}>Submit <ArrowRight /></button>
+          </div>}
+        <div className="key-info grid-legend">
+          <p><i className="tier-0" />Fresh</p><ArrowRight /><p><i className="tier-1" />Charged</p><ArrowRight /><p><i className="tier-2" />Max</p>
+        </div>
+      </section>
+      <aside className="tracker">
+        <h2><List /> Words found <small>{moves}/{GRID_LIMIT}</small></h2>
+        <div className="log">
+          {!moves && <p className="log-note">Drag or tap neighboring letters, including diagonals. Use each tile twice to turn it purple.</p>}
+          {submittedWords.map(w => <div className="entry" key={w.timestamp + w.word}>
+            <b>{w.word}</b> {!!w.bonus && <span>+{w.bonus} <Zap /></span>} {w.score && <strong>+{w.score}</strong>}
+          </div>).reverse()}
+        </div>
+        <div className="medal-track" aria-label="Finish by move number to earn a medal">
+          {[8, 12, 15, 20].map(target => {
+            const label = MEDAL_CONFIGS[getMedalForMoves(target, true)].label;
+            return <div key={target} className={isWin && label === medal ? "earned" : target <= moves ? "passed" : ""}>
+              <Medal />{label}<b>≤{target}</b>
+            </div>;
+          })}
+        </div>
+        <div className="challenge"><Sparkles /><p><b>Cascade bonus</b>Use 5, 6 or 7+ letters to charge 1, 2 or 3 extra tiles.</p></div>
+        <div className="challenge"><Zap /><p><b>Lightning tile</b>Remix its row and earn 20 extra points.</p></div>
+      </aside>
+    </div>
+    {result && <Result game="grid" won={isWin} title={isWin ? medal + " grid!" : "Out of moves"}
+      summary={purpleCount + "/25 tiles maxed · " + moves + " moves · " + score + " points" + (practice ? " · Practice" : "")}
+      share={share} awards={round.awards} close={() => setResult(false)}>
+      <p className="muted">Longest word · {submittedWords.reduce((a, w) => a.length >= w.word.length ? a : w.word, "")}</p>
+      {!practice && <NextDaily day={day} current="grid" won={isWin} />}
+      <button className={practice ? "primary" : "subtle"} onClick={shuffle}><RotateCcw /> New practice board</button>
+    </Result>}
+  </main>;
+}

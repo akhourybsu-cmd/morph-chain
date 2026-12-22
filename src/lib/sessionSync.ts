@@ -1,5 +1,4 @@
 import { supabase } from "@/integrations/supabase/client";
-import { Move } from "@/components/MoveLog";
 
 /**
  * Saves Morph Chain game session to Supabase
@@ -8,17 +7,16 @@ import { Move } from "@/components/MoveLog";
 export const saveSessionToSupabase = async (
   puzzleDate: string,
   wordLength: number,
-  moves: Move[],
+  moves: { from: string; to: string }[],
   completed: boolean,
   won: boolean,
   hintsUsed: number = 0,
   invalidGuesses: number = 0
-): Promise<{ data?: any; error?: string }> => {
+): Promise<{ data?: unknown; error?: string }> => {
   try {
     const { data: { user } } = await supabase.auth.getUser();
     
     if (!user) {
-      console.warn("Cannot save session: User not authenticated");
       return { error: "User not authenticated" };
     }
     
@@ -50,8 +48,8 @@ export const saveSessionToSupabase = async (
 
     console.log("Morph Chain session saved successfully");
     return { data };
-  } catch (err: any) {
+  } catch (err) {
     console.error("Exception while saving session:", err);
-    return { error: err.message };
+    return { error: err instanceof Error ? err.message : 'Session not saved' };
   }
 };

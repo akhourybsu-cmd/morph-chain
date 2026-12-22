@@ -1,4 +1,6 @@
+import { localData } from "./localData";
 export interface LengthStats {
+  lastPlayedDate?: string;
   played: number;
   won: number;
   currentStreak: number;
@@ -20,6 +22,7 @@ export interface GameStats {
     5: LengthStats;
   };
   lastPlayedDate?: string;
+  lastWinDate?: string;
   extended: ExtendedStats;
 }
 
@@ -41,7 +44,15 @@ export interface GameSettings {
   useOnScreenKeyboard?: boolean;
 }
 
-interface GameState {
+export interface GameState {
+  baseline?: number;
+  startTime?: number;
+  hintsUsed?: number;
+  hintedAt?: string;
+  hard?: boolean;
+  goal?: string;
+  puzzleIndex?: number;
+  awards?: string[];
   schemaVersion?: number;
   date: string;
   wordLength: number;
@@ -54,8 +65,8 @@ interface GameState {
   won: boolean;
 }
 
-// Schema version - increment when game rules change
-export const SCHEMA_VERSION = 2; // v2: Core spec - 4L and 5L only, one-letter changes only
+// Version 2 move histories are still readable. New fields are optional.
+export const SCHEMA_VERSION = 2;
 
 // Game version - increment this to force reset for all users
 export const GAME_VERSION = "3.0.0"; // Core spec alignment - removed combo/power-ups, 6L
@@ -65,23 +76,12 @@ const SETTINGS_KEY = "morphchain_settings";
 const STATE_KEY = "morphchain_state";
 const VERSION_KEY = "morphchain_version";
 
-// Check version and auto-reset if game was updated
-const checkVersionAndReset = () => {
-  const storedVersion = localStorage.getItem(VERSION_KEY);
-  
-  if (storedVersion !== GAME_VERSION) {
-    console.log(`Game updated from ${storedVersion || 'unknown'} to ${GAME_VERSION}. Resetting data...`);
-    resetAllData();
-    localStorage.setItem(VERSION_KEY, GAME_VERSION);
-  }
-};
-
 const createEmptyLengthStats = (): LengthStats => ({
   played: 0,
   won: 0,
   currentStreak: 0,
   maxStreak: 0,
-  distribution: Array(12).fill(0),
+  distribution: Array(14).fill(0),
 });
 
 const createEmptyExtendedStats = (): ExtendedStats => ({
@@ -95,15 +95,13 @@ const createEmptyExtendedStats = (): ExtendedStats => ({
 });
 
 export const loadStats = (): GameStats => {
-  checkVersionAndReset();
-
   const empty = (): GameStats => ({
     overall: {
       played: 0,
       won: 0,
       currentStreak: 0,
       maxStreak: 0,
-      distribution: Array(12).fill(0),
+      distribution: Array(14).fill(0),
       hardModeStreak: 0,
     },
     byLength: {
@@ -114,7 +112,7 @@ export const loadStats = (): GameStats => {
   });
 
   try {
-    const stored = localStorage.getItem(STATS_KEY);
+    const stored = localData.getItem(STATS_KEY);
     if (!stored) return empty();
 
     const parsed = JSON.parse(stored);
@@ -127,7 +125,7 @@ export const loadStats = (): GameStats => {
           won: parsed.won || 0,
           currentStreak: parsed.currentStreak || 0,
           maxStreak: parsed.maxStreak || 0,
-          distribution: parsed.distribution || Array(12).fill(0),
+          distribution: parsed.distribution || Array(14).fill(0),
           hardModeStreak: parsed.hardModeStreak || 0,
         },
         byLength: {
@@ -139,13 +137,16 @@ export const loadStats = (): GameStats => {
       };
     }
 
-    // Remove 6L if present from old data
-    if (parsed.byLength?.[6]) delete parsed.byLength[6];
-
-    // Backfill extended if missing (users upgrading from older version)
-    if (!parsed.extended) parsed.extended = createEmptyExtendedStats();
-
-    return parsed;
+    const defaults = empty();
+    return {
+      ...parsed,
+      overall: { ...defaults.overall, ...parsed.overall },
+      byLength: {
+        4: { ...defaults.byLength[4], ...parsed.byLength[4] },
+        5: { ...defaults.byLength[5], ...parsed.byLength[5] },
+      },
+      extended: { ...defaults.extended, ...parsed.extended },
+    };
   } catch {
     return empty();
   }
@@ -153,7 +154,7 @@ export const loadStats = (): GameStats => {
 
 export const saveStats = (stats: GameStats): void => {
   try {
-    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    localData.setItem(STATS_KEY, JSON.stringify(stats));
   } catch (error) {
     console.error("Failed to save stats:", error);
   }
@@ -161,7 +162,7 @@ export const saveStats = (stats: GameStats): void => {
 
 export const loadSettings = (): GameSettings => {
   try {
-    const stored = localStorage.getItem(SETTINGS_KEY);
+    const stored = localData.getItem(SETTINGS_KEY);
     if (!stored) {
       return {
         hardMode: false,
@@ -190,29 +191,22 @@ export const loadSettings = (): GameSettings => {
 
 export const saveSettings = (settings: GameSettings): void => {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    localData.setItem(SETTINGS_KEY, JSON.stringify(settings));
   } catch (error) {
     console.error("Failed to save settings:", error);
   }
 };
 
 export const loadGameState = (wordLength: number): GameState | null => {
-  checkVersionAndReset();
-  
   try {
     const key = `${STATE_KEY}_${wordLength}`;
-    const stored = localStorage.getItem(key);
+    const stored = localData.getItem(key);
     if (!stored) return null;
-    
+
     const parsed = JSON.parse(stored);
-    
-    // Drop incompatible schemas
-    if (!parsed.schemaVersion || parsed.schemaVersion < SCHEMA_VERSION) {
-      console.log(`Dropping incompatible saved game (schema v${parsed.schemaVersion || 0} < v${SCHEMA_VERSION})`);
-      clearGameState(wordLength);
-      return null;
-    }
-    
+
+    if (parsed?.schemaVersion !== SCHEMA_VERSION || parsed.wordLength !== wordLength ||
+        !Array.isArray(parsed.moves) || typeof parsed.date !== "string") return null;
     return parsed;
   } catch {
     return null;
@@ -223,7 +217,7 @@ export const saveGameState = (state: GameState): void => {
   try {
     const key = `${STATE_KEY}_${state.wordLength}`;
     const stateWithSchema = { ...state, schemaVersion: SCHEMA_VERSION };
-    localStorage.setItem(key, JSON.stringify(stateWithSchema));
+    localData.setItem(key, JSON.stringify(stateWithSchema));
   } catch (error) {
     console.error("Failed to save game state:", error);
   }
@@ -232,7 +226,7 @@ export const saveGameState = (state: GameState): void => {
 export const clearGameState = (wordLength: number): void => {
   try {
     const key = `${STATE_KEY}_${wordLength}`;
-    localStorage.removeItem(key);
+    localData.removeItem(key);
   } catch (error) {
     console.error("Failed to clear game state:", error);
   }
@@ -240,13 +234,13 @@ export const clearGameState = (wordLength: number): void => {
 
 export const resetAllData = (): void => {
   try {
-    localStorage.removeItem(STATS_KEY);
-    localStorage.removeItem(SETTINGS_KEY);
-    localStorage.removeItem(`${STATE_KEY}_4`);
-    localStorage.removeItem(`${STATE_KEY}_5`);
-    localStorage.removeItem(`${STATE_KEY}_6`); // Clean up old 6L data
-    localStorage.removeItem("morphchain_word_disputes");
-    localStorage.setItem(VERSION_KEY, GAME_VERSION);
+    localData.removeItem(STATS_KEY);
+    localData.removeItem(SETTINGS_KEY);
+    localData.removeItem(`${STATE_KEY}_4`);
+    localData.removeItem(`${STATE_KEY}_5`);
+    localData.removeItem(`${STATE_KEY}_6`); // Clean up old 6L data
+    localData.removeItem("morphchain_word_disputes");
+    localData.setItem(VERSION_KEY, GAME_VERSION);
     console.log(`All game data reset to version ${GAME_VERSION}`);
   } catch (error) {
     console.error("Failed to reset data:", error);

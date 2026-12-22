@@ -31,8 +31,8 @@ export function getDailySequenceNumber(launchDate: string, date = getEasternDate
  * Get yesterday's date string from a given date string
  */
 export function getYesterday(dateStr: string): string {
-  const date = new Date(dateStr + 'T12:00:00'); // Use noon to avoid DST issues
-  date.setDate(date.getDate() - 1);
+  const date = new Date(dateStr + 'T12:00:00Z'); // Use noon to avoid DST issues
+  date.setUTCDate(date.getUTCDate() - 1);
   return date.toISOString().split('T')[0];
 }
 

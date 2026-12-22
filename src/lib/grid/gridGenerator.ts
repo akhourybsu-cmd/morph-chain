@@ -12,7 +12,7 @@ import {
 } from './gridConfig';
 import { validateGridConstraints, repairGridConstraints, generateSafeTemplate } from './gridValidation';
 
-export type ProgressState = 0 | 1 | 2; // 0=Orange, 1=Blue, 2=Purple
+export type ProgressState = 0 | 1 | 2; // fresh, charged, maxed
 
 export interface Tile {
   id: string;
@@ -35,7 +35,6 @@ export function generateDailyGrid(date: string): Tile[][] {
     const grid = generateGridAttempt(attemptRng);
     
     if (validateGridConstraints(grid)) {
-      console.log(`✓ Grid generated successfully on attempt ${attempt + 1}`);
       return grid;
     }
     
@@ -43,7 +42,6 @@ export function generateDailyGrid(date: string): Tile[][] {
     if (attempt > 10 && attempt % 5 === 0) {
       const repaired = repairGridConstraints(grid, attemptRng);
       if (validateGridConstraints(repaired)) {
-        console.log(`✓ Grid repaired successfully on attempt ${attempt + 1}`);
         return repaired;
       }
     }
@@ -66,14 +64,12 @@ export function generateRandomGrid(): Tile[][] {
     const grid = generateGridAttempt(attemptRng);
     
     if (validateGridConstraints(grid)) {
-      console.log(`✓ Practice grid generated successfully on attempt ${attempt + 1}`);
       return grid;
     }
     
     if (attempt > 10 && attempt % 5 === 0) {
       const repaired = repairGridConstraints(grid, attemptRng);
       if (validateGridConstraints(repaired)) {
-        console.log(`✓ Practice grid repaired successfully on attempt ${attempt + 1}`);
         return repaired;
       }
     }

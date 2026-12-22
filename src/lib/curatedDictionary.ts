@@ -150,6 +150,7 @@ const RAW_CURATED_4L_WORDS = [
 
 // 5-Letter Curated Words (~1000 common words for puzzle generation)
 const RAW_CURATED_5L_WORDS = [
+  'BRINE', 'HOPES', 'MASON', 'BRACE', 'FILES',
   // A
   'ABOUT', 'ABOVE', 'ABUSE', 'ACTOR', 'ACUTE', 'ADAPT', 'ADMIT', 'ADOPT', 'ADULT', 'AFTER',
   'AGAIN', 'AGENT', 'AGILE', 'AGREE', 'AHEAD', 'AISLE', 'ALARM', 'ALBUM', 'ALERT', 'ALIEN',
@@ -372,74 +373,15 @@ const RAW_CURATED_5L_WORDS = [
   'ZAPPY', 'ZEBRA', 'ZEROS', 'ZESTY', 'ZIPPY', 'ZONAL', 'ZONES', 'ZOOMS',
 ];
 
-// Validated sets - only include words that exist in TWL06
-let validated4L: Set<string> | null = null;
-let validated5L: Set<string> | null = null;
-
-function getValidated4L(): Set<string> {
-  if (validated4L) return validated4L;
-  
-  validated4L = new Set<string>();
-  const invalid: string[] = [];
-  
-  for (const word of RAW_CURATED_4L_WORDS) {
-    if (isValidScrabbleWord(word)) {
-      validated4L.add(word);
-    } else {
-      invalid.push(word);
-    }
-  }
-  
-  if (invalid.length > 0) {
-    console.warn(`Curated 4L words not in TWL06: ${invalid.join(', ')}`);
-  }
-  
-  console.log(`Curated 4L dictionary: ${validated4L.size} words (${invalid.length} removed)`);
-  return validated4L;
-}
-
-function getValidated5L(): Set<string> {
-  if (validated5L) return validated5L;
-  
-  validated5L = new Set<string>();
-  const invalid: string[] = [];
-  
-  for (const word of RAW_CURATED_5L_WORDS) {
-    if (isValidScrabbleWord(word)) {
-      validated5L.add(word);
-    } else {
-      invalid.push(word);
-    }
-  }
-  
-  if (invalid.length > 0) {
-    console.warn(`Curated 5L words not in TWL06: ${invalid.join(', ')}`);
-  }
-  
-  console.log(`Curated 5L dictionary: ${validated5L.size} words (${invalid.length} removed)`);
-  return validated5L;
-}
-
-// Export validated sets for backwards compatibility
-export const CURATED_4L_WORDS = new Proxy(new Set<string>(), {
-  get(target, prop) {
-    const validated = getValidated4L();
-    return Reflect.get(validated, prop, validated);
-  }
-}) as Set<string>;
-
-export const CURATED_5L_WORDS = new Proxy(new Set<string>(), {
-  get(target, prop) {
-    const validated = getValidated5L();
-    return Reflect.get(validated, prop, validated);
-  }
-}) as Set<string>;
+// Use real Sets. A proxy to a Set breaks iteration and .has() in the solver.
+export const CURATED_4L_WORDS = new Set(RAW_CURATED_4L_WORDS.filter(w => w.length === 4 && isValidScrabbleWord(w)));
+export const CURATED_5L_WORDS = new Set(RAW_CURATED_5L_WORDS.filter(w => w.length === 5 && isValidScrabbleWord(w)));
 
 /**
  * Get the curated dictionary for a specific word length
  */
 export const getCuratedDictionary = (wordLength: 4 | 5): Set<string> => {
-  return wordLength === 4 ? getValidated4L() : getValidated5L();
+  return wordLength === 4 ? CURATED_4L_WORDS : CURATED_5L_WORDS;
 };
 
 /**

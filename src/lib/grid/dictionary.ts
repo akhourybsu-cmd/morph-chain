@@ -1,34 +1,25 @@
-// Dictionary for MORPH GRID word validation
-// Uses official TWL06 Scrabble dictionary
+// Grid needs long words. Keep the full list out of the home and Chain bundles.
+let words: Set<string> | undefined;
+let pending: Promise<void> | undefined;
 
-import { getScrabbleWordsMinLength, isValidScrabbleWord } from '@/lib/scrabbleDictionary';
-
-let wordSet: Set<string> | null = null;
-
-export async function loadDictionary(): Promise<void> {
-  if (wordSet) return;
-  
-  try {
-    // Get all words 3 letters or longer from TWL06
-    wordSet = getScrabbleWordsMinLength(3);
-    console.log(`MORPH GRID Dictionary loaded: ${wordSet.size} valid words (3+ letters)`);
-  } catch (error) {
-    console.error('Failed to load dictionary:', error);
-    wordSet = new Set();
+export function installDictionary(text: string) {
+  const list = text.toUpperCase().split(/\r?\n/).filter(word => /^[A-Z]{4,}$/.test(word));
+  if (list.length < 150000 || !list.includes("PUZZLE") || !list.includes("LETTERS")) {
+    throw new Error("Incomplete Grid word list");
   }
+  words = new Set(list);
 }
 
-export function isValidWord(word: string): boolean {
-  if (!wordSet) return false;
-  const normalizedWord = word.toUpperCase();
-  
-  // Validate word length
-  if (normalizedWord.length < 3) return false;
-  
-  // Check against TWL06 dictionary
-  return wordSet.has(normalizedWord);
+export async function loadDictionary() {
+  if (words) return;
+  if (!pending) {
+    pending = fetch("/dict/twl06.txt").then(response => {
+      if (!response.ok) throw new Error("Grid dictionary unavailable");
+      return response.text();
+    }).then(installDictionary).finally(() => { pending = undefined; });
+  }
+  return pending;
 }
 
-export function isDictionaryLoaded(): boolean {
-  return wordSet !== null;
-}
+export const isDictionaryLoaded = () => !!words;
+export const isValidWord = (word: string) => words?.has(word.toUpperCase()) ?? false;

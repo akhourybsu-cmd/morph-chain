@@ -44,15 +44,6 @@ function loadDictionary(): void {
     wordsByLength.get(len)!.add(word);
   }
   
-  console.log(`TWL06 Dictionary loaded: ${allWords.size} total words`);
-  
-  // Log counts by length for debugging
-  const counts: string[] = [];
-  for (let len = 2; len <= 7; len++) {
-    const count = wordsByLength.get(len)?.size || 0;
-    counts.push(`${len}L: ${count}`);
-  }
-  console.log(`TWL06 by length: ${counts.join(', ')}`);
 }
 
 /**
