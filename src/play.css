@@ -64,7 +64,7 @@ svg { display: block; flex-shrink: 0; }
 .grid { --accent: var(--lilac); --deep: #8962df; --tint: #e4dcff; }
 .mast { flex: none; background: var(--paper); border-bottom: 1.5px solid var(--line); padding: env(safe-area-inset-top) 5% 0; }
 .mast-inner, .logo, .tools, .tool, .date, .daily-bar, .daily-stars, .stars, .countdown, .primary, .subtle, .round-title, .game-name,
-.mode-row, .tabs, .tabs button, .modal-title, .tier-key, .badge-head, .badge-row, .trophy { display: flex; align-items: center; }
+.mode-row, .tabs, .tabs button, .modal-title, .tier-key, .badge-head, .trophy { display: flex; align-items: center; }
 .mast-inner { height: clamp(50px, 8.4dvh, 78px); max-width: 1100px; margin: auto; justify-content: space-between; }
 .logo { gap: 7px; font: 950 29px/1 var(--heavy); letter-spacing: -.055em; }
 .logo img { width: 43px; height: auto; }
@@ -182,19 +182,83 @@ svg { display: block; flex-shrink: 0; }
 .stat-cells b svg { fill: #ff9542; stroke: var(--ink); }
 .badge-head { justify-content: space-between; margin: 24px 0 10px; }
 .badge-head span { background: var(--tint); color: var(--ink); padding: 6px 12px; font-size: 14px; border-radius: 14px; }
-.badge-row { gap: 15px; border-top: 1px solid var(--line); padding: 12px 0; }
-.badge-row .lucide { color: var(--muted); width: 19px; }
-.badge-row .earned { fill: var(--gold); width: 26px; height: 26px; color: var(--ink); }
-.badge-row p { font-size: 13px; color: var(--muted); }
 .result { display: grid; gap: 13px; text-align: center; }
 .trophy { gap: 14px; justify-content: center; color: var(--ink); }
 .trophy svg { fill: var(--gold); width: 30px; height: 30px; stroke-width: 1.6; }
 .trophy svg:nth-child(2) { width: 65px; height: 65px; animation: bloom .45s both; }
 .result-copy { font: 660 19px var(--heavy); text-wrap: balance; }
-.prizes { border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
-.prizes summary { cursor: pointer; padding: 11px; font-weight: 700; }
-.prizes summary svg { display: inline-block; vertical-align: middle; margin: -2px 5px 0 0; }
-.prizes p { padding: 0 14px 12px; line-height: 1.5; text-wrap: balance; }
+/* The collection stays the same height when a player earns more badges. */
+.breakdown { text-align: center; font-size: 13px; }
+.shelf .badge-head { margin: 16px 0 7px; }
+.shelf-meter { height: 7px; background: var(--line); border-radius: 12px; overflow: hidden; }
+.shelf-meter i { display: block; height: 100%; background: var(--deep); }
+.shelf-tools, .shelf-tools div, .shelf-tools button, .badge-info small, .save-status, .badge-files div,
+.badge-files summary, .prizes summary, .prize-row { display: flex; align-items: center; gap: 6px; }
+.shelf-tools { justify-content: space-between; font-weight: 660; font-size: 13px; margin: 3px 0 7px; }
+.shelf-tools div { color: var(--muted); font-variant-numeric: tabular-nums; gap: 3px; }
+.shelf-tools button { min-height: 38px; min-width: 36px; justify-content: center; color: var(--text); }
+.shelf-tools svg, .badge-files svg { width: 17px; height: 17px; }
+.shelf-tools button:hover:not(:disabled) { color: var(--deep); }
+.badge-tray { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(2, clamp(39px, 6dvh, 52px)); gap: 8px; }
+.badge-tray button {
+  min-width: 0; display: grid; place-items: center;
+  border-radius: 12px; background: var(--paper); border: 1px solid var(--line);
+}
+.badge-tray button[aria-pressed=true] { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+.badge-tray button:hover { border-color: var(--deep); }
+.badge-tray button:has(.collected) { background: var(--tint); }
+.emblem {
+  position: relative; display: grid; place-items: center; width: 33px; height: 33px; color: var(--muted);
+  border-radius: 50%; flex: none;
+}
+.emblem svg { width: 21px; height: 21px; }
+.emblem.collected {
+  color: var(--ink); background: var(--gold); border: 1.6px solid var(--ink); box-shadow: 0 2px 0 var(--ink), inset 0 3px #fff8;
+}
+.emblem span {
+  position: absolute; inset: auto -4px -2px auto; border-radius: 6px; padding: 1px 3px;
+  font: 800 10px/1.1 var(--heavy); color: var(--paper); background: var(--muted);
+}
+.emblem.collected span { color: white; background: var(--ink); }
+.badge-info { margin-top: 12px; padding: 10px 13px; min-height: 98px; border: 1px solid var(--line); border-radius: 14px; }
+.badge-info strong, .prizes strong { font: 800 18px/1.15 var(--heavy); }
+.badge-info p, .prizes p, .badge-files p { margin-top: 3px; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.badge-info small { margin-top: 6px; font-weight: 700; font-size: 12px; }
+.badge-info small svg, .save-status svg { width: 16px; height: 16px; }
+.badge-info progress { flex: 1; min-width: 0; width: 60px; height: 9px; accent-color: var(--deep); }
+.save-status { margin-top: 13px; justify-content: center; font-size: 13px; text-align: center; color: var(--muted); }
+.save-status.warning { font-weight: 700; color: var(--bad); }
+.result .save-status { margin: 0; }
+.badge-files { text-align: center; }
+.badge-files summary, .prizes summary { list-style: none; cursor: pointer; }
+.badge-files summary::-webkit-details-marker, .prizes summary::-webkit-details-marker { display: none; }
+.badge-files summary { justify-content: center; font-size: 14px; font-weight: 720; padding: 10px 0 3px; }
+.badge-files[open] summary svg, .prizes[open] summary > svg { transform: rotate(180deg); }
+.badge-files div { justify-content: center; margin: 10px 0; }
+.badge-files button { flex: 1; padding: 0 6px; font-size: 14px; }
+.badge-files p[role=status] { color: var(--text); font-weight: 680; }
+.prizes { text-align: left; border: 1px solid var(--line); border-radius: 14px; font-size: 14px; }
+.prizes summary { border-radius: 13px; background: var(--tint); color: var(--ink); padding: 10px 13px; gap: 12px; }
+.prizes summary > svg { margin-left: auto; width: 18px; }
+.prizes summary .emblem { animation: bloom .38s both; }
+.prizes summary small { display: block; font-size: 12px; font-weight: 700; margin-bottom: 2px; }
+.prizes > p, .prize-row { padding: 10px 13px; }
+.prize-row { gap: 12px; border-top: 1px solid var(--line); }
+@media (max-width: 390px), (max-height: 730px) {
+  .modal-inside:has(.shelf) { padding: 0 15px 12px; }
+  .modal-inside:has(.shelf) .modal-title { margin-inline: -15px; margin-bottom: 12px; padding-block: 9px; }
+  .stat-cells { margin: 12px 0 7px; }
+  .stat-cells div, .breakdown { font-size: 12px; }
+  .stat-cells b { font-size: 23px; }
+  .badge-head, .shelf .badge-head { margin: 10px 0 5px; }
+  .badge-head span { padding: 4px 8px; font-size: 13px; }
+  .badge-tray { gap: 6px; }
+  .badge-tray .emblem { height: 28px; width: 28px; }
+  .badge-tray .emblem svg { height: 17px; width: 17px; }
+  .badge-info { padding: 8px 10px; min-height: 86px; }
+  .prizes strong { font-size: 16px; }
+  .prizes summary { padding: 9px; gap: 8px; }
+}
 .daily-finish {
   display: flex; align-items: center; justify-content: center; background: #fff1be; color: var(--ink);
   gap: 4px; border-radius: 13px; font: 760 16px var(--heavy); padding: 13px 5px;
@@ -419,6 +483,9 @@ svg { display: block; flex-shrink: 0; }
 .swap svg { width: 15px; height: 16px; fill: var(--gold); }
 .chain-message .swap.ready, .actions .show-word { background: #ffecac; color: var(--ink); }
 .chain-board .actions { grid-template-columns: 1fr 1.22fr 1.38fr; }
+.result .replay-button { min-height: 42px; height: auto; padding-block: 6px; }
+.replay-button small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+.replay-note { color: var(--ink); background: var(--gold); border-radius: 12px; padding: 8px 10px; font-weight: 740; }
 .assistance { font-size: 15px; color: var(--muted); }
 .letter.edited { background: var(--lilac); }
 .letter.clue { outline: 3px dashed #ba7909; outline-offset: 2px; background: #fff0b3; }

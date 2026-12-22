@@ -53,6 +53,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle }: Play
     return openGrid(practice ? saved?.dailySeed ?? newSeed() : day, saved);
   });
   const [result, setResult] = useState(round.isEnded);
+  const [fresh, setFresh] = useState(false);
   const [showWords, setShowWords] = useState(false);
   useEffect(() => {
     if (practice) saveLocal(practiceKey, round);
@@ -169,7 +170,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle }: Play
       else if (next.isEnded) playLose();
       else playWordSubmit(word.length);
     }
-    if (next.isEnded) setResult(true);
+    if (next.isEnded) { setResult(true); setFresh(true); }
   }
 
   useEffect(() => {
@@ -275,7 +276,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle }: Play
     </Modal>}
     {result && <Result game="grid" won={isWin} title={isWin ? medal + " grid!" : "Out of moves"}
       summary={purpleCount + "/25 tiles maxed · " + moves + " moves · " + score + " points" + (practice ? " · Practice" : "")}
-      share={share} awards={round.awards} close={() => setResult(false)}>
+      share={share} awards={round.awards} fresh={fresh} close={() => { setResult(false); setFresh(false); }}>
       <p className="muted">Longest word · {submittedWords.reduce((a, w) => a.length >= w.word.length ? a : w.word, "")}</p>
       {!practice && <NextDaily day={day} current="grid" won={isWin} />}
       <button className={practice ? "primary" : "subtle"} onClick={shuffle}><RotateCcw /> New practice board</button>

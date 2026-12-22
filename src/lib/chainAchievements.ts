@@ -1,4 +1,4 @@
-import { localData } from "./localData";
+import { credit, readBook } from "./awardStore";
 // Achievement system for Morph Chain
 export interface Achievement {
   id: string;
@@ -78,14 +78,14 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   no_detours: {
     id: 'no_detours',
     title: 'No Detours',
-    description: 'Win without any moves away from goal',
+    description: 'Win without making the remaining route longer',
     icon: '🎯',
     flavorText: 'Straight to the point!',
   },
   comeback_kid: {
     id: 'comeback_kid',
     title: 'Comeback Kid',
-    description: 'Win after using more than 75% of moves',
+    description: 'Win after using more than 75% of your moves',
     icon: '🔄',
     flavorText: 'Never give up!',
   },
@@ -219,7 +219,7 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   both_lengths: {
     id: 'both_lengths',
     title: 'Double Dipper',
-    description: 'Win both 4L and 5L on the same day',
+    description: 'Win the daily and bonus on the same day',
     icon: '✌️',
     flavorText: 'Twice the fun!',
   },
@@ -240,7 +240,7 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   night_owl: {
     id: 'night_owl',
     title: 'Night Owl',
-    description: 'Win a puzzle after 11 PM',
+    description: 'Win a puzzle at or after 11 PM',
     icon: '🦉',
     flavorText: 'Burning the midnight oil!',
   },
@@ -284,7 +284,7 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   hard_mode_both: {
     id: 'hard_mode_both',
     title: 'Hard Mode Double',
-    description: 'Win both 4L and 5L in Hard Mode on the same day',
+    description: 'Win the daily and bonus in Hard Mode on the same day',
     icon: '🎖️',
     flavorText: 'Maximum challenge conquered!',
   },
@@ -316,7 +316,7 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   recovery_expert: {
     id: 'recovery_expert',
     title: 'Recovery Expert',
-    description: 'Win after making a move that went further from goal',
+    description: 'Win after making the remaining route longer',
     icon: '🔙',
     flavorText: 'Found your way back!',
   },
@@ -332,21 +332,21 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   explorer: {
     id: 'explorer',
     title: 'Explorer',
-    description: 'Use 20 different unique words across all puzzles',
+    description: 'Use 20 different words in winning chains',
     icon: '🗺️',
     flavorText: 'Building vocabulary!',
   },
   word_collector: {
     id: 'word_collector',
     title: 'Word Collector',
-    description: 'Use 50 different unique words across all puzzles',
+    description: 'Use 50 different words in winning chains',
     icon: '📚',
     flavorText: 'Quite the collection!',
   },
   lexicon_master: {
     id: 'lexicon_master',
     title: 'Lexicon Master',
-    description: 'Use 100 different unique words across all puzzles',
+    description: 'Use 100 different words in winning chains',
     icon: '📖',
     flavorText: 'Walking dictionary!',
   },
@@ -389,7 +389,7 @@ export interface ChainAchievementContext {
   bothUnderPar?: boolean;
   bothHard?: boolean;
   timeElapsedSeconds: number;
-  hadWorseMove: boolean;
+  hadWorseMove?: boolean;
   // Extended tracking
   totalUnderPar?: number;
   totalSpeedSolves?: number;
@@ -406,15 +406,54 @@ export interface ChainAchievementContext {
   consonantsAdded?: number;
 }
 
+type Counters = Pick<ChainAchievementContext, "totalWins" | "currentStreak" | "totalUnderPar" |
+  "totalSpeedSolves" | "hardModeStreak" | "clutchWins" | "uniqueWordsUsed">;
+
+type Goal = [keyof Counters, number, string];
+
+// Award checks, collection progress bars and recovery use the same thresholds.
+export const chainGoals: Record<string, Goal> = {
+  first_win: ["totalWins", 1, "win"],
+  ten_wins: ["totalWins", 10, "wins"],
+  twenty_five_wins: ["totalWins", 25, "wins"],
+  fifty_wins: ["totalWins", 50, "wins"],
+  centurion: ["totalWins", 100, "wins"],
+  double_centurion: ["totalWins", 200, "wins"],
+  five_hundred_club: ["totalWins", 500, "wins"],
+  streak_starter: ["currentStreak", 3, "days"],
+  week_warrior: ["currentStreak", 7, "days"],
+  fortnight_fighter: ["currentStreak", 14, "days"],
+  daily_devotee: ["currentStreak", 30, "days"],
+  streak_guardian: ["currentStreak", 60, "days"],
+  streak_legend: ["currentStreak", 100, "days"],
+  three_under_par: ["totalUnderPar", 3, "solves"],
+  ten_under_par: ["totalUnderPar", 10, "solves"],
+  consistent_speed: ["totalSpeedSolves", 5, "fast solves"],
+  hard_mode_streak_3: ["hardModeStreak", 3, "wins in a row"],
+  hard_mode_streak_7: ["hardModeStreak", 7, "wins in a row"],
+  clutch_player: ["clutchWins", 3, "last-move wins"],
+  explorer: ["uniqueWordsUsed", 20, "words"],
+  word_collector: ["uniqueWordsUsed", 50, "words"],
+  lexicon_master: ["uniqueWordsUsed", 100, "words"],
+};
+
+export function milestoneAwards(counts: Counters) {
+  return Object.entries(chainGoals).filter(([, [field, target]]) =>
+    (counts[field] ?? 0) >= target).map(([id]) => id);
+}
+
+export function wordTraits(moves: { from: string; to: string }[]) {
+  const changes = moves.flatMap(m => [...m.to].filter((c, i) => c !== m.from[i]));
+  const vowelsAdded = changes.filter(c => "AEIOU".includes(c)).length;
+  return {
+    usedPalindrome: moves.some(m => [...m.to].reverse().join("") === m.to),
+    vowelsAdded, consonantsAdded: changes.length - vowelsAdded,
+  };
+}
+
 export const checkChainAchievements = (context: ChainAchievementContext): string[] => {
-  const earned: string[] = [];
-
-  if (!context.won) return earned;
-
-  // === FIRST MILESTONES ===
-  if (context.totalWins === 1) {
-    earned.push('first_win');
-  }
+  if (!context.won) return [];
+  const earned = milestoneAwards(context);
 
   // Track first win per word length independently (not tied to overall totalWins)
   if (context.wordLength === 4) {
@@ -436,7 +475,7 @@ export const checkChainAchievements = (context: ChainAchievementContext): string
     earned.push('perfect_solve');
   }
 
-  if (!context.hadWorseMove) {
+  if (context.hadWorseMove === false) {
     earned.push('no_detours');
   }
 
@@ -446,15 +485,6 @@ export const checkChainAchievements = (context: ChainAchievementContext): string
 
   if (context.movesUsed === context.maxMoves) {
     earned.push('close_call');
-  }
-
-  // Under par milestones
-  if (context.totalUnderPar && context.totalUnderPar >= 3) {
-    earned.push('three_under_par');
-  }
-
-  if (context.totalUnderPar && context.totalUnderPar >= 10) {
-    earned.push('ten_under_par');
   }
 
   // === SPEED ===
@@ -468,60 +498,6 @@ export const checkChainAchievements = (context: ChainAchievementContext): string
 
   if (context.timeElapsedSeconds < 15) {
     earned.push('instant_win');
-  }
-
-  if (context.totalSpeedSolves && context.totalSpeedSolves >= 5) {
-    earned.push('consistent_speed');
-  }
-
-  // === STREAKS ===
-  if (context.currentStreak >= 3) {
-    earned.push('streak_starter');
-  }
-
-  if (context.currentStreak >= 7) {
-    earned.push('week_warrior');
-  }
-
-  if (context.currentStreak >= 14) {
-    earned.push('fortnight_fighter');
-  }
-
-  if (context.currentStreak >= 30) {
-    earned.push('daily_devotee');
-  }
-
-  if (context.currentStreak >= 60) {
-    earned.push('streak_guardian');
-  }
-
-  if (context.currentStreak >= 100) {
-    earned.push('streak_legend');
-  }
-
-  // === TOTAL WINS ===
-  if (context.totalWins >= 10) {
-    earned.push('ten_wins');
-  }
-
-  if (context.totalWins >= 25) {
-    earned.push('twenty_five_wins');
-  }
-
-  if (context.totalWins >= 50) {
-    earned.push('fifty_wins');
-  }
-
-  if (context.totalWins >= 100) {
-    earned.push('centurion');
-  }
-
-  if (context.totalWins >= 200) {
-    earned.push('double_centurion');
-  }
-
-  if (context.totalWins >= 500) {
-    earned.push('five_hundred_club');
   }
 
   // === DAILY CHALLENGES ===
@@ -564,14 +540,6 @@ export const checkChainAchievements = (context: ChainAchievementContext): string
     earned.push('hard_mode_perfect');
   }
 
-  if (context.hardModeStreak && context.hardModeStreak >= 3) {
-    earned.push('hard_mode_streak_3');
-  }
-
-  if (context.hardModeStreak && context.hardModeStreak >= 7) {
-    earned.push('hard_mode_streak_7');
-  }
-
   // === SPECIAL WORDS ===
   if ((context.vowelsAdded ?? 0) >= 3) {
     earned.push('vowel_master');
@@ -583,24 +551,6 @@ export const checkChainAchievements = (context: ChainAchievementContext): string
 
   if (context.usedPalindrome) {
     earned.push('palindrome_path');
-  }
-
-  // === CLUTCH ===
-  if (context.clutchWins && context.clutchWins >= 3) {
-    earned.push('clutch_player');
-  }
-
-  // === EXPLORATION ===
-  if (context.uniqueWordsUsed && context.uniqueWordsUsed >= 20) {
-    earned.push('explorer');
-  }
-
-  if (context.uniqueWordsUsed && context.uniqueWordsUsed >= 50) {
-    earned.push('word_collector');
-  }
-
-  if (context.uniqueWordsUsed && context.uniqueWordsUsed >= 100) {
-    earned.push('lexicon_master');
   }
 
   // === FUN ===
@@ -615,27 +565,16 @@ export const checkChainAchievements = (context: ChainAchievementContext): string
   return earned;
 };
 
-const CHAIN_ACHIEVEMENTS_KEY = 'chain_achievements';
-
-export const saveChainAchievements = (achievementIds: string[]): void => {
-  const existing = getChainAchievements();
-  const combined = new Set([...existing, ...achievementIds]);
-  localData.setItem(CHAIN_ACHIEVEMENTS_KEY, JSON.stringify([...combined]));
+export const saveChainAchievements = (ids: string[], day: string | null = null): void => {
+  credit("chain", CHAIN_ACHIEVEMENTS, ids, day);
 };
 
-export const getChainAchievements = (): string[] => {
-  try {
-    const stored = localData.getItem(CHAIN_ACHIEVEMENTS_KEY);
-    const ids = stored && JSON.parse(stored);
-    return Array.isArray(ids) ? ids : [];
-  } catch {
-    return [];
-  }
-};
+export const getChainAchievements = (): string[] =>
+  Object.keys(readBook("chain", CHAIN_ACHIEVEMENTS));
 
 export const getNewChainAchievements = (
   earned: string[],
   alreadyUnlocked: string[]
 ): string[] => {
-  return earned.filter(id => !alreadyUnlocked.includes(id));
+  return [...new Set(earned)].filter(id => Object.prototype.hasOwnProperty.call(CHAIN_ACHIEVEMENTS, id) && !alreadyUnlocked.includes(id));
 };

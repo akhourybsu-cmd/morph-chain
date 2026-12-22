@@ -1,4 +1,5 @@
 import { localData } from "./localData";
+import { credit, readBook } from "./awardStore";
 // Achievement system for Morph Grid with tiered progression
 
 export type AchievementTier = 'none' | 'bronze' | 'silver' | 'gold' | 'diamond';
@@ -350,7 +351,7 @@ export const checkGridAchievements = (context: GridAchievementContext): string[]
   if (context.reusedMaxTile === false) earned.push('no_reuse_win');
 
   // First Grid Win
-  if (context.totalWins === 1) {
+  if (context.totalWins >= 1) {
     earned.push('first_grid_win');
   }
 
@@ -387,30 +388,20 @@ export const checkGridAchievements = (context: GridAchievementContext): string[]
   return earned;
 };
 
-const GRID_ACHIEVEMENTS_KEY = 'grid_achievements';
 const GRID_TIERED_PROGRESS_KEY = 'grid_tiered_progress';
 
-export const saveGridAchievements = (achievementIds: string[]): void => {
-  const existing = getGridAchievements();
-  const combined = new Set([...existing, ...achievementIds]);
-  localData.setItem(GRID_ACHIEVEMENTS_KEY, JSON.stringify([...combined]));
+export const saveGridAchievements = (ids: string[], day: string | null = null): void => {
+  credit("grid", GRID_ACHIEVEMENTS, ids, day);
 };
 
-export const getGridAchievements = (): string[] => {
-  try {
-    const stored = localData.getItem(GRID_ACHIEVEMENTS_KEY);
-    const ids = stored && JSON.parse(stored);
-    return Array.isArray(ids) ? ids : [];
-  } catch {
-    return [];
-  }
-};
+export const getGridAchievements = (): string[] =>
+  Object.keys(readBook("grid", GRID_ACHIEVEMENTS));
 
 export const getNewGridAchievements = (
   earned: string[],
   alreadyUnlocked: string[]
 ): string[] => {
-  return earned.filter(id => !alreadyUnlocked.includes(id));
+  return [...new Set(earned)].filter(id => Object.prototype.hasOwnProperty.call(GRID_ACHIEVEMENTS, id) && !alreadyUnlocked.includes(id));
 };
 
 // Tiered achievement progress tracking

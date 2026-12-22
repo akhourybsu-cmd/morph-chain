@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  ArrowLeft, ArrowRight, Award, CalendarDays, Check, CircleHelp, Copy, Flame, Grid2X2,
-  Link2, LockKeyhole, Medal, Moon, Share2, Shuffle, Star, Sun, Trophy, Volume2, VolumeX, X,
+  ArrowLeft, ArrowRight, CalendarDays, Check, CircleHelp, Copy, Flame, Grid2X2,
+  Link2, Medal, Moon, Share2, Shuffle, Star, Sun, Trophy, Volume2, VolumeX, X,
 } from "lucide-react";
 import { loadGameState, loadStats } from "@/lib/storage";
 import { loadGridGameState, loadGridStats } from "@/lib/gridStorage";
-import { CHAIN_ACHIEVEMENTS, getChainAchievements } from "@/lib/chainAchievements";
-import { GRID_ACHIEVEMENTS, getGridAchievements, MEDAL_CONFIGS } from "@/lib/gridAchievements";
+import { BadgeFiles, BadgeShelf, RoundBadges, SaveStatus } from "./Badges";
+import { MEDAL_CONFIGS } from "@/lib/gridAchievements";
 import { localData } from "@/lib/localData";
 import { liveStreak } from "@/lib/records";
 
@@ -79,7 +79,7 @@ export function Rules({ game, close }: { game: Game; close: () => void }) {
         <h3>Ask for a nudge</h3>
         <p>Each daily puzzle gives you three nudges. A nudge highlights which tiles to change. Tap Reveal to see the word for that same nudge. Undo won’t refund a nudge.</p>
         <h3>Go for Diamond</h3>
-        <p>Match the best route for your mode to earn a Diamond. It includes any Double Swap you can earn. Win without a nudge for an Unassisted solve. You can earn both in one game.</p>
+        <p>Match the best route for your mode to earn a Diamond. It includes any Double Swap you can earn. Win without a nudge for an Unassisted solve. You can earn both in one game. Win either length to keep your Chain streak.</p>
         <p>Choose Hard mode before your first move. Each move must shorten the distance to the goal measured in single-letter changes, even when using a Double Swap.</p>
       </> : <>
         <div className="example tier-key"><i>1</i> Fresh <ArrowRight /><i>2</i> Charged <ArrowRight /><i>3</i> Max</div>
@@ -92,7 +92,7 @@ export function Rules({ game, close }: { game: Game; close: () => void }) {
         <p>Win in 8 moves for platinum, 12 for gold, 15 for silver or 20 for bronze. Three daily hints reveal useful paths. Submit only when you’re ready.</p>
         <p>Four through seven letters earn 20, 40, 65 or 95 points, then 15 per extra letter. Each J, Q, X, Z, K or V adds 10% of base points. Each changed side neighbor adds one.</p>
       </>}
-      <p className="muted">Both games use the TWL06 word list. Practice gives unlimited hints and leaves daily results and streaks untouched. New puzzles arrive at midnight Eastern.</p>
+      <p className="muted">Both games use the TWL06 word list. Practice gives unlimited hints and leaves daily badges, results and streaks untouched. New puzzles arrive at midnight Eastern.</p>
       <button className="primary" onClick={close}>Got it <Check /></button>
     </div>
   </Modal>;
@@ -103,10 +103,12 @@ export function Stats({ day, close }: { day: string; close: () => void }) {
   const chain = game === "chain";
   const c = loadStats();
   const g = loadGridStats();
-  const unlocked = chain ? getChainAchievements() : getGridAchievements();
-  const badges = Object.values(chain ? CHAIN_ACHIEVEMENTS : GRID_ACHIEVEMENTS)
-    .filter(b => !["position_specialist", "triple_threat"].includes(b.id) || unlocked.includes(b.id))
-    .sort((a, b) => Number(unlocked.includes(b.id)) - Number(unlocked.includes(a.id)));
+  const [, setVersion] = useState(0);
+  useEffect(() => {
+    const refresh = () => setVersion(v => v + 1);
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, []);
   const streak = chain ? liveStreak(c.lastWinDate ?? c.lastPlayedDate, c.overall.currentStreak, day)
     : liveStreak(g.lastWinDate, g.streakDays, day);
   return <Modal title="Your stats" close={close} accent={game}>
@@ -119,9 +121,9 @@ export function Stats({ day, close }: { day: string; close: () => void }) {
       <div><b><Flame size={19} />{streak}</b>Day streak</div>
       <div><b>{chain ? c.overall.maxStreak : g.maxStreakDays}</b>Best streak</div>
     </div>
-    <p className="muted">{chain
-      ? c.byLength[4].won + " four-letter daily wins · " + c.byLength[5].won + " five-letter bonus wins"
-      : g.totalWordsAllGames + " words · Best finish " + (g.bestMoves ? g.bestMoves + " moves" : "—")}</p>
+    <p className="muted breakdown">{chain
+      ? "Daily wins " + c.byLength[4].won + " · Bonus wins " + c.byLength[5].won
+      : "Words played " + g.totalWordsAllGames + " · Best finish " + (g.bestMoves ? g.bestMoves + " moves" : "—")}</p>
     {!chain && <>
       <h3 className="badge-head">Medals <span>Best score · {g.bestScore || "—"}</span></h3>
       <div className="medal-track">
@@ -129,13 +131,9 @@ export function Stats({ day, close }: { day: string; close: () => void }) {
           <div key={key}><Medal />{MEDAL_CONFIGS[key].label}<b>{g.medals[key]}</b></div>)}
       </div>
     </>}
-    <h3 className="badge-head">Achievements <span>{badges.filter(b => unlocked.includes(b.id)).length} / {badges.length}</span></h3>
-    {badges.map(b => <div className="badge-row" key={b.id}>
-      {unlocked.includes(b.id) ? <Award className="earned" /> : <LockKeyhole />}
-      <div><strong>{b.title}</strong><p>{b.description}</p></div>
-    </div>)}
-    <p className="muted">{localData.isTemporary() ? "Storage is unavailable. Progress in this tab may be lost on reload." :
-      "Daily results on this device. Win either Chain length to keep your Chain streak."}</p>
+    <BadgeShelf key={game} game={game} stats={c} streak={streak} />
+    <SaveStatus />
+    <BadgeFiles day={day} refresh={() => setVersion(v => v + 1)} />
   </Modal>;
 }
 
@@ -184,8 +182,8 @@ export function NextDaily({ day, current, won }: { day: string; current: 4 | 5 |
   </>;
 }
 
-export function Result({ game, won, title, summary, share, awards, children, close }: {
-  game: Game; won: boolean; title: string; summary: string; share: string; awards?: string[];
+export function Result({ game, won, title, summary, share, awards, fresh = false, children, close }: {
+  game: Game; won: boolean; title: string; summary: string; share: string; awards?: string[]; fresh?: boolean;
   children: ReactNode; close: () => void;
 }) {
   const [copy, setCopy] = useState<"ready" | "copied" | "manual">("ready");
@@ -198,15 +196,12 @@ export function Result({ game, won, title, summary, share, awards, children, clo
       if (!(e instanceof Error && e.name === "AbortError")) setCopy("manual");
     }
   }
-  const catalog = game === "chain" ? CHAIN_ACHIEVEMENTS : GRID_ACHIEVEMENTS;
   return <Modal title={title} accent={game} close={close}>
     <div className="result">
-      {won && <div className="trophy"><Star /><Trophy /><Star /></div>}
+      {won && !awards?.length && <div className="trophy"><Star /><Trophy /><Star /></div>}
       <p className="result-copy">{summary}</p>
-      {!!awards?.length && <details className="prizes">
-        <summary><Award size={19} />{awards.length === 1 ? "1 new achievement" : awards.length + " new achievements"}</summary>
-        <p>{awards.map(id => catalog[id]?.title).filter(Boolean).join(" · ")}</p>
-      </details>}
+      <RoundBadges game={game} awards={awards} fresh={fresh} />
+      {(localData.isTemporary() || (fresh && !!awards?.length)) && <SaveStatus />}
       {children}
       <button className="subtle share" onClick={shareResult}>
         {copy === "copied" ? <><Copy /> Copied</> : <><Share2 /> Share result</>}

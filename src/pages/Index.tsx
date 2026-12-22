@@ -7,6 +7,7 @@ import {
 import { NextDaily, Result, type PlayProps } from "@/components/play/Club";
 import { getPracticePuzzle, puzzleForDay, getHints, type ChainLength, type ChainPuzzle } from "@/lib/gameLogic";
 import { ChainHistory, ChainTrail } from "@/components/play/ChainTrail";
+import { compareReplay, replayGoal, replayPrompt } from "@/lib/chain/replay";
 import { chainRoute, diamondTarget } from "@/lib/chain/route";
 import { advanceChain, askForHelp, chainError, currentWord, NUDGES, openChain, swapState, undoChain, type ChainRound } from "@/lib/chain/round";
 import { playKeyPress, playMorphError, playMorphSuccess, playWin, playLose } from "@/lib/chain/audioManager";
@@ -36,7 +37,8 @@ export default function ChainPage(props: PlayProps) {
   function shuffle(previous: number, repeat = false) {
     const p = repeat ? puzzleForDay(length, props.day, previous) : getPracticePuzzle(length, previous, props.day);
     const retry = repeat && (!practice || replay);
-    saveLocal(practiceKey(length, retry), openChain(p, loadSettings().hardMode));
+    const hard = retry ? loadGameState(length)?.hard ?? false : loadSettings().hardMode;
+    saveLocal(practiceKey(length, retry), openChain(p, hard));
     setRevision(v => v + 1);
     switchTo(length, true, retry);
   }
@@ -67,6 +69,8 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
   }, [practice, state, length, replay]);
   const [round, setRound] = useState(state);
   const [result, setResult] = useState(state.completed);
+  const [fresh, setFresh] = useState(false);
+  const [daily] = useState(() => replay ? loadGameState(length) : null);
   const [draft, setDraft] = useState("");
   const [position, setPosition] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -80,6 +84,11 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
   const path = routes[moves.length];
   const diamond = won && moves.length <= baseline;
   const originalTarget = completed && baseline !== routes[0]?.length;
+  const original = replay ? daily : practice ? null : round;
+  const target = useMemo(() => replayGoal(puzzle, original, routes[0]?.length ?? baseline),
+    [puzzle, original, routes, baseline]);
+  const challenge = target && original ? replayPrompt(target, original) : null;
+  const comparison = replay && target && original && completed ? compareReplay(target, original, round) : null;
   const steps = path?.length;
   const prev = routes[moves.length - 1]?.length;
   const hinted = round.hintedAt === current;
@@ -104,7 +113,7 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
       if (revealed) return "Try " + hint + ".";
       return "Try tile" + (marked.length === 2 ? "s " : " ") + marked.map(i => i + 1).join(" and ") + ".";
     }
-    if (!moves.length) return "Change one letter to make a new word.";
+    if (!moves.length) return challenge ?? "Change one letter to make a new word.";
     if (steps === 1) return "One move away!";
     const trend = steps === prev ? "Same distance" : steps < prev ? "Closer!" : "Longer route";
     return trend + " · " + steps + " steps to go";
@@ -145,7 +154,7 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
       }
     }
     setRound(next);
-    if (next.completed) setResult(true);
+    if (next.completed) { setResult(true); setFresh(true); }
   }
 
   function submit() {
@@ -312,13 +321,15 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
       title={!won ? "Out of moves" : diamond ? "Diamond chain!" :
         practice ? "Chain complete!" : length === 4 ? "Daily complete!" : "Bonus complete!"}
       summary={(won ? "Solved in " + moves.length + (originalTarget ? " moves · Original target " : " moves · Best ") + baseline : "One route to " + goal) +
-        (practice ? " · Practice" : "")} share={share} awards={round.awards} close={() => setResult(false)}>
+        (practice ? " · Practice" : "")} share={share} awards={round.awards} fresh={fresh} close={() => { setResult(false); setFresh(false); }}>
       <b className="assistance">{assistance}</b>
+      {comparison && <p className="replay-note">{comparison}</p>}
       <p className="example">{(won ? words : [puzzle.startWord, ...(routes[0] ?? [])]).join(" → ")}</p>
       {!practice && <NextDaily day={day} current={length} won={won} />}
       {practice && <button className="primary" onClick={newPractice}><Shuffle /> New practice puzzle</button>}
-      <button className="subtle" onClick={() => shuffle(puzzle.puzzleIndex, true)}>
-        <RotateCcw />{practice ? "Try another route" : "Replay in practice"}
+      <button className="subtle replay-button" onClick={() => shuffle(puzzle.puzzleIndex, true)}>
+        <RotateCcw /><span>{practice ? "Play again" : "Replay in practice"}
+          {!practice && challenge && <small>{challenge}</small>}</span>
       </button>
     </Result>}
   </main>;

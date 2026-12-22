@@ -120,34 +120,29 @@ export const loadStats = (): GameStats => {
     const parsed = JSON.parse(stored);
 
     // Migrate old flat stats format
-    if (!parsed.byLength) {
-      return {
-        overall: {
-          played: parsed.played || 0,
-          won: parsed.won || 0,
-          currentStreak: parsed.currentStreak || 0,
-          maxStreak: parsed.maxStreak || 0,
-          distribution: parsed.distribution || Array(14).fill(0),
-          hardModeStreak: parsed.hardModeStreak || 0,
-        },
-        byLength: {
-          4: createEmptyLengthStats(),
-          5: createEmptyLengthStats(),
-        },
-        lastPlayedDate: parsed.lastPlayedDate,
-        extended: createEmptyExtendedStats(),
-      };
-    }
-
     const defaults = empty();
+    const overall = parsed.overall ?? parsed;
+    const byLength = parsed.byLength ?? {};
+    const count = (value: number) => Number.isSafeInteger(value) && value > 0 ? value : 0;
+    const words = parsed.extended?.uniqueWordsUsed;
+    const normalized = (bucket?: LengthStats): LengthStats => ({
+      lastPlayedDate: bucket?.lastPlayedDate,
+      played: count(bucket?.played), won: count(bucket?.won),
+      currentStreak: count(bucket?.currentStreak), maxStreak: count(bucket?.maxStreak),
+      distribution: Array.from({ length: 14 }, (_, i) => count(bucket?.distribution?.[i])),
+    });
+    const hardModeStreak = count(parsed.extended?.hardModeStreak ?? overall.hardModeStreak);
     return {
-      ...parsed,
-      overall: { ...defaults.overall, ...parsed.overall },
-      byLength: {
-        4: { ...defaults.byLength[4], ...parsed.byLength[4] },
-        5: { ...defaults.byLength[5], ...parsed.byLength[5] },
+      lastPlayedDate: parsed.lastPlayedDate, lastWinDate: parsed.lastWinDate,
+      overall: { ...normalized(overall), hardModeStreak },
+      byLength: { 4: normalized(byLength[4]), 5: normalized(byLength[5]) },
+      extended: {
+        ...defaults.extended, ...parsed.extended, hardModeStreak,
+        totalUnderPar: count(parsed.extended?.totalUnderPar),
+        totalSpeedSolves: count(parsed.extended?.totalSpeedSolves),
+        clutchWins: count(parsed.extended?.clutchWins),
+        uniqueWordsUsed: Array.isArray(words) ? words.filter(w => typeof w === "string") : [],
       },
-      extended: { ...defaults.extended, ...parsed.extended },
     };
   } catch {
     return empty();
