@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" href="/morph.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/outfit.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="format-detection" content="telephone=no" />
     <link rel="manifest" href="/manifest.json" />
@@ -14,7 +15,27 @@
     <meta name="dledex-verification" content="dledex-site-9bb014dc2c500f71626bd326" />
     <!--search-head-->
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <style>.launch-copy{margin:12vh auto;padding:1rem;max-width:32rem;font:1rem/1.45 system-ui,sans-serif;text-align:center}.launch-copy a{color:inherit}</style>
+    <script>
+      // Before the first paint: remember the player's theme and hold back the plain-text
+      // introduction, so the page does not flash between two different looks while it loads.
+      (function (root) {
+        root.classList.add("js");
+        try {
+          if (localStorage.getItem("morph.dark") === "true") {
+            root.dataset.theme = "night";
+            document.querySelector('meta[name="theme-color"]').setAttribute("content", "#1c1b2c");
+          }
+        } catch (e) { /* Storage can be blocked. The day theme still loads. */ }
+      })(document.documentElement);
+    </script>
+    <style>
+      .launch-copy{margin:12vh auto;padding:1rem;max-width:32rem;font:1rem/1.45 system-ui,sans-serif;text-align:center}
+      .launch-copy a{color:inherit}
+      /* With scripts on, the game replaces this text within moments. Keep it out of sight
+         meanwhile, and bring it back if the game has still not started after a few seconds. */
+      .js .launch-copy{visibility:hidden;animation:launch-copy-late 0s 6s forwards}
+      @keyframes launch-copy-late{to{visibility:visible}}
+    </style>
   </head>
   <body>
     <div id="root"></div>
