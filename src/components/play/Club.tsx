@@ -7,6 +7,8 @@ import {
 import { loadGameState, loadStats } from "@/lib/storage";
 import { loadGridGameState, loadGridStats } from "@/lib/gridStorage";
 import { BadgeFiles, BadgeShelf, RoundBadges, SaveStatus } from "./Badges";
+import { ColorScale } from "./ColorScale";
+import { COLOR_MOVES, LAYER_BONUS, medalScores } from "@/lib/grid/colors";
 import { MEDAL_CONFIGS } from "@/lib/gridAchievements";
 import { localData } from "@/lib/localData";
 import { liveStreak } from "@/lib/records";
@@ -64,7 +66,7 @@ export function Modal({ title, children, close, accent }: {
   </dialog>;
 }
 
-export function Rules({ game, close }: { game: Game; close: () => void }) {
+export function Rules({ game, close, classic = false }: { game: Game; close: () => void; classic?: boolean }) {
   const chain = game === "chain";
   return <Modal title={chain ? "How to play Chain" : "How to play Grid"} close={close} accent={game}>
     <div className="rules">
@@ -81,9 +83,20 @@ export function Rules({ game, close }: { game: Game; close: () => void }) {
         <h3>Go for Diamond</h3>
         <p>Match the best route for your mode to earn a Diamond. It includes any Double Swap you can earn. Win without a nudge for an Unassisted solve. You can earn both in one game. Win either length to keep your Chain streak.</p>
         <p>Choose Hard mode before your first move. Each move must shorten the distance to the goal measured in single-letter changes, even when using a Double Swap.</p>
+      </> : !classic ? <>
+        <div className="example color-example"><ColorScale /></div>
+        <h3>{COLOR_MOVES} moves to score as high as you can</h3>
+        <p>Drag or tap at least four neighboring letters to make a word. Diagonals count. Use each tile once per word and each word once per game. Backtrack to edit. Invalid words cost nothing.</p>
+        <h3>One point per color step</h3>
+        <p>Every letter you use raises its tile by one level. The letters shift after each word. Colors repeat after six steps and the numbers keep climbing. Trace a valid word to preview its points.</p>
+        <h3>Fill a layer for +{LAYER_BONUS}</h3>
+        <p>Get all 25 tiles to level 1 for a bonus. Do it again at level 2, then 3 and beyond. Tiles already ahead count toward future layers.</p>
+        <p>Words of 5, 6 or 7+ letters raise 1, 2 or 3 extra tiles outside your path, starting with the lowest levels. Each lightning tile advances twice and shuffles its row.</p>
+        <h3>Beat your best</h3>
+        <p>Finish all {COLOR_MOVES} moves to keep your daily streak. Earn bronze at {medalScores.bronze}, silver at {medalScores.silver}, gold at {medalScores.gold} or platinum at {medalScores.platinum}. You get three free hints. Repeat shows the same hint again.</p>
       </> : <>
         <div className="example tier-key"><i>1</i> Fresh <ArrowRight /><i>2</i> Charged <ArrowRight /><i>3</i> Max</div>
-        <h3>Max out all 25 tiles in 20 moves</h3>
+        <h3>Classic Grid · Max all 25 tiles in 20 moves</h3>
         <p>Drag or tap to connect at least four neighboring letters. Diagonals count. Don’t use a tile twice in one word or play the same word twice. Backtrack to shorten your path, then submit.</p>
         <p>Every tile you use goes up one tier until it reaches purple. Letters on and around your path can change. A maxed tile is still playable.</p>
         <h3>Trigger a cascade</h3>
@@ -117,19 +130,20 @@ export function Stats({ day, close }: { day: string; close: () => void }) {
       <button aria-pressed={!chain} onClick={() => setGame("grid")}>Morph Grid</button>
     </div>
     <div className="stat-cells">
-      <div><b>{chain ? c.overall.won : g.gamesCompleted}</b>Wins</div>
+      <div><b>{chain ? c.overall.won : g.gamesCompleted}</b>{chain ? "Wins" : "Finishes"}</div>
       <div><b><Flame size={19} />{streak}</b>Day streak</div>
       <div><b>{chain ? c.overall.maxStreak : g.maxStreakDays}</b>Best streak</div>
     </div>
     <p className="muted breakdown">{chain
       ? "Daily wins " + c.byLength[4].won + " · Bonus wins " + c.byLength[5].won
-      : "Words played " + g.totalWordsAllGames + " · Best finish " + (g.bestMoves ? g.bestMoves + " moves" : "—")}</p>
+      : "Words played " + g.totalWordsAllGames + " · Best layers " + g.bestColorLayers}</p>
     {!chain && <>
-      <h3 className="badge-head">Medals <span>Best score · {g.bestScore || "—"}</span></h3>
+      <h3 className="badge-head">Medals <span>Color best · {g.bestColorScore || "—"}</span></h3>
       <div className="medal-track">
         {(["platinum", "gold", "silver", "bronze"] as const).map(key =>
           <div key={key}><Medal />{MEDAL_CONFIGS[key].label}<b>{g.medals[key]}</b></div>)}
       </div>
+      {!!g.bestMoves && <p className="muted breakdown">Classic best · {g.bestMoves} moves · {g.bestScore} pts</p>}
     </>}
     <BadgeShelf key={game} game={game} stats={c} streak={streak} />
     <SaveStatus />

@@ -1,11 +1,12 @@
 import { type AwardBook, type AwardGame, mergeBook, readBook, validDay } from "./awardStore";
 import { CHAIN_ACHIEVEMENTS, chainGoals, checkChainAchievements, milestoneAwards, saveChainAchievements, wordTraits } from "./chainAchievements";
-import { GRID_ACHIEVEMENTS, checkGridAchievements, saveGridAchievements } from "./gridAchievements";
+import { GRID_ACHIEVEMENTS, classicBadges, checkGridAchievements, saveGridAchievements } from "./gridAchievements";
 import { loadGameState, loadStats, type GameStats, type GameState } from "./storage";
-import { loadGridGameState, loadGridStats, type GridGameState } from "./gridStorage";
+import { COLOR_MOVES, CLASSIC_MOVES } from "./grid/colors";
+import { loadGridGameState, loadGridStats, type GridGameState, type GridResult } from "./gridStorage";
 
 export const catalogs = { chain: CHAIN_ACHIEVEMENTS, grid: GRID_ACHIEVEMENTS };
-const retired = new Set(["position_specialist", "triple_threat"]);
+const retired = new Set(["position_specialist", "triple_threat", ...classicBadges]);
 
 export function collection(game: AwardGame) {
   return readBook(game, catalogs[game]);
@@ -84,31 +85,42 @@ export function recoverAwards(day: string) {
 
   const g = loadGridStats();
   const grid: string[] = [];
-  function recoverGrid(moves: number, won: boolean, timeMs?: number, board?: GridGameState) {
-    if (!Number.isInteger(moves) || moves < 1 || moves > 20) return;
-    const words = Array.isArray(board?.submittedWords) ? board.submittedWords : [];
+  function recoverGrid(info: Partial<GridResult & GridGameState>, won: boolean) {
+    const { moves, timeToCompleteMs: timeMs } = info;
+    const limit = info.rules === "colors" ? COLOR_MOVES : CLASSIC_MOVES;
+    if (!Number.isInteger(moves) || moves < 1 || moves > limit) return;
+    const words = Array.isArray(info.submittedWords) ? info.submittedWords : [];
+    const topLevel = Array.isArray(info.grid)
+      ? info.grid.flat().reduce((n, t) => Number.isInteger(t?.progress) ? Math.max(n, t.progress) : n, 0)
+      : info.topLevel;
     grid.push(...checkGridAchievements({
+      rules: info.rules, score: info.score, hintsUsed: info.hintsUsed, layers: info.layers, topLevel,
       won, moves, wordsSubmitted: moves, totalWins: Number(won), currentStreak: 0,
       timeMs: Number.isFinite(timeMs) && timeMs >= 0 ? timeMs : Infinity,
       longestWord: words.reduce((n, w) => typeof w?.word === "string" ? Math.max(n, w.word.length) : n, 0),
-      usedCorner: !!board?.usedCorner, usedDiagonal: !!board?.usedDiagonal, usedPowerTile: !!board?.usedPowerTile,
-      reusedMaxTile: board?.reusedMaxTile, purpleCount: board?.purpleCount ?? 0, mutationCount: moves,
+      usedCorner: !!info.usedCorner, usedDiagonal: !!info.usedDiagonal, usedPowerTile: !!info.usedPowerTile,
+      reusedMaxTile: info.reusedMaxTile, purpleCount: info.purpleCount ?? 0, mutationCount: moves,
     }));
   }
+  if (g.colorRounds > 0) {
+    recoverGrid({
+      rules: "colors", moves: COLOR_MOVES, score: g.bestColorScore, layers: g.bestColorLayers,
+    }, true);
+  }
   if (g.gamesCompleted > 0) grid.push("first_grid_win");
-  recoverGrid(g.bestMoves, true);
+  recoverGrid({ moves: g.bestMoves }, true);
   if (g.longestWord?.length >= 7 || g.sevenPlusLetterWords) grid.push("long_word_finder");
   if (g.longestWord?.length >= 9) grid.push("monster_chain");
   if (g.totalPowerUses > 0) grid.push("power_player");
   if (Array.isArray(g.completedGames)) for (const win of g.completedGames) {
-    if (win) recoverGrid(win.moves, true, win.timeToCompleteMs);
+    if (win) recoverGrid(win, true);
   }
   for (const date of new Set([day, g.lastPlayedDate, g.lastWinDate])) {
     if (!validDay(date)) continue;
     const board = loadGridGameState(date);
     if (!board || board.dailySeed !== date) continue;
     if (Array.isArray(board.awards)) saveGridAchievements(board.awards, date);
-    recoverGrid(board.moves, board.isWin === true, undefined, board);
+    recoverGrid(board, board.isWin === true);
   }
   saveGridAchievements(grid);
 }

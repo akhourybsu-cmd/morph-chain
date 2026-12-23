@@ -12,7 +12,7 @@ import {
 } from './gridConfig';
 import { validateGridConstraints, repairGridConstraints, generateSafeTemplate } from './gridValidation';
 
-export type ProgressState = 0 | 1 | 2; // fresh, charged, maxed
+export type ProgressState = number; // Total color steps. Classic saves use levels 0–2.
 
 export interface Tile {
   id: string;

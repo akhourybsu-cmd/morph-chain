@@ -1,21 +1,26 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowRight, Check, ChevronRight, Eraser, Lightbulb, List, Medal, RotateCcw, Sparkles, Zap } from "lucide-react";
-import { Modal, NextDaily, Result, RoundTitle, type PlayProps } from "@/components/play/Club";
+import { Modal, NextDaily, Result, RoundTitle, Rules, type PlayProps } from "@/components/play/Club";
+import { ColorScale } from "@/components/play/ColorScale";
+import { colorMedal, colorMove, colorProgress, LAYER_BONUS, medalOrder, medalScores, shade } from "@/lib/grid/colors";
 import { loadDictionary, isDictionaryLoaded } from "@/lib/grid/dictionary";
 import { playBacktrack, playInvalidMove, playTileSelect, playWordSubmit } from "@/lib/grid/audioManager";
 import { playWin, playLose } from "@/lib/chain/audioManager";
-import { adjacent, advanceGrid, GRID_LIMIT, gridError, openGrid, wordOn, type GridRound } from "@/lib/grid/round";
-import { loadGridGameState, saveGridGameState, type GridGameState } from "@/lib/gridStorage";
+import { adjacent, advanceGrid, gridLimit, gridError, openGrid, wordOn, type GridRound } from "@/lib/grid/round";
+import { loadGridGameState, loadGridStats, saveGridGameState, type GridGameState } from "@/lib/gridStorage";
 import { getMedalForMoves, MEDAL_CONFIGS } from "@/lib/gridAchievements";
 import { readLocal, recordGrid, saveLocal } from "@/lib/records";
 
+const replayKey = "morph.replay.grid";
 const practiceKey = "morph.practice.grid";
 const newSeed = () => "practice-" + Date.now() + "-" + Math.random();
 
 export default function GridPage(props: PlayProps) {
   const [params, setParams] = useSearchParams();
-  const practice = params.get("mode") === "practice";
+  const daily = params.get("mode") === "replay" ? loadGridGameState(props.day) : null;
+  const replay = daily?.rules === "colors" && daily.isEnded;
+  const practice = params.get("mode") === "practice" || replay;
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     function refresh(event: StorageEvent) {
@@ -38,26 +43,36 @@ export default function GridPage(props: PlayProps) {
     setRevision(v => v + 1);
     change(true);
   }
+  function retry() {
+    saveLocal(replayKey, openGrid(props.day));
+    setRevision(v => v + 1);
+    setParams({ mode: "replay" }, { replace: true });
+  }
   if (!ready) return <main className="loading" role="status">{failed ? <>
     The Grid dictionary couldn’t load. Your saved board is safe.
     <button className="subtle" onClick={() => setFailed(false)}>Try again</button>
   </> : "Shuffling letters…"}</main>;
-  return <GridBoard {...props} key={[practice, revision].join("-")} practice={practice} change={change} shuffle={shuffle} />;
+  return <GridBoard {...props} key={[practice, replay, revision].join("-")} practice={practice}
+    change={change} shuffle={shuffle} retry={retry} dailyScore={replay ? daily.score : undefined} />;
 }
 
-function GridBoard({ day, number, sound, help, practice, change, shuffle }: PlayProps & {
-  practice: boolean; change: (practice: boolean) => void; shuffle: () => void;
+function GridBoard({ day, number, sound, help, practice, change, shuffle, retry, dailyScore }: PlayProps & {
+  practice: boolean; change: (practice: boolean) => void; shuffle: () => void; retry: () => void; dailyScore?: number;
 }) {
+  const replay = dailyScore !== undefined;
+  const key = replay ? replayKey : practiceKey;
+  const [personalBest, setPersonalBest] = useState(() => loadGridStats().bestColorScore);
+  const [classicHelp, setClassicHelp] = useState(false);
   const [round, setRound] = useState(() => {
-    const saved = practice ? readLocal<GridGameState>(practiceKey) : loadGridGameState(day);
-    return openGrid(practice ? saved?.dailySeed ?? newSeed() : day, saved);
+    const saved = practice ? readLocal<GridGameState>(key) : loadGridGameState(day);
+    return openGrid(practice && !replay ? saved?.dailySeed ?? newSeed() : day, saved);
   });
   const [result, setResult] = useState(round.isEnded);
   const [fresh, setFresh] = useState(false);
   const [showWords, setShowWords] = useState(false);
   useEffect(() => {
-    if (practice) saveLocal(practiceKey, round);
-  }, [practice, round]);
+    if (practice) saveLocal(key, round);
+  }, [practice, key, round]);
   const [path, setPath] = useState<number[]>([]);
   const [bonus, setBonus] = useState<number[]>([]);
   const [error, setError] = useState("");
@@ -65,19 +80,29 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle }: Play
   const { grid, score, submittedWords, isWin, isEnded, purpleCount, moves, hintsUsed } = round;
   const tiles = grid.flat();
   const last = submittedWords[moves - 1];
-  const left = GRID_LIMIT - moves;
+  const colors = round.rules === "colors";
+  const limit = gridLimit(round.rules);
+  const left = limit - moves;
   const word = wordOn(grid, path);
   const hinted = round.hintedAt === moves;
-  const medal = MEDAL_CONFIGS[getMedalForMoves(moves, isWin)].label;
+  const { layers, filled } = colorProgress(tiles.map(t => t.progress));
+  const preview = colors && path.length >= 4 && !gridError(round, path) ? colorMove(tiles, path) : null;
+  const medal = MEDAL_CONFIGS[colors ? colorMedal(score) : getMedalForMoves(moves, isWin)].label;
+  const target = medalOrder.find(name => medalScores[name] > score);
   const cascade = Math.min(3, word.length - 4, tiles.filter((t, p) => !path.includes(p) && t.progress < 2).length);
-  const status = word ? word + (cascade > 0 ? "  ·  +" + cascade + " cascade" : "") :
-    last ? last.word + "  +" + last.score + " pts" + (last.bonus ? "  ·  +" + last.bonus + " cascade" : "") :
-    "Trace 4+ letters. Max all 25 tiles to win.";
+  const status = colors
+    ? word ? word + (preview ? "  +" + preview.total + (preview.layerPoints ? " · Layer bonus!" : " pts") : "")
+      : last ? last.word + "  +" + last.score + (last.layerPoints ? " · Layer " + layers + " complete!" : " pts")
+      : replay ? "Beat your daily score of " + dailyScore + "." : "Trace 4+ letters. Each color step scores 1."
+    : word ? word + (cascade > 0 ? "  ·  +" + cascade + " cascade" : "")
+      : last ? last.word + "  +" + last.score + " pts" + (last.bonus ? "  ·  +" + last.bonus + " cascade" : "")
+      : "Classic · Max all 25 tiles to win.";
+  const layerText = layers + (layers === 1 ? " full layer" : " full layers");
   const share = [
     "Morph Grid " + (practice ? "Practice" : "#" + number),
-    isWin ? medal + " · " + moves + " moves" : purpleCount + "/25 tiles maxed",
-    score + " points · " + hintsUsed + " hints",
-    grid.map(row => row.map(t => ["⬜", "🟩", "🟪"][t.progress]).join("")).join("\n"),
+    colors ? medal + " · " + layerText : isWin ? medal + " · " + moves + " moves" : purpleCount + "/25 tiles maxed",
+    score + " points · " + hintsUsed + (hintsUsed === 1 ? " hint" : " hints"),
+    grid.map(row => row.map(t => colors ? shade(t.progress).icon : ["⬜", "🟩", "🟪"][t.progress]).join("")).join("\n"),
     window.location.origin + "/grid",
   ].join("\n");
 
@@ -135,7 +160,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle }: Play
   }
 
   function reveal() {
-    if (isEnded || boardChanged()) return;
+    if (isEnded || (!practice && hintsUsed >= 3 && !hinted) || boardChanged()) return;
     resetSelection();
     setPath(round.route);
     const next = { ...round, hintsUsed: hintsUsed + Number(!hinted), hintedAt: moves };
@@ -158,6 +183,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle }: Play
     if (practice) setRound(next);
     else {
       setRound(recordGrid(step));
+      if (next.newBest) setPersonalBest(next.score);
       if (next.isEnded) {
         void import("@/integrations/supabase/gridSession").then(m => m.upsertGridSession({
           date_local: day, session_id: day + "-" + next.startTime, moves: next.moves, words_used: next.moves,
@@ -188,36 +214,66 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle }: Play
   });
 
   const details = <>
+    {colors && <div className="color-target">
+      <Medal /><b>{target ? (medalScores[target] - score) + " to " + MEDAL_CONFIGS[target].label : "Platinum reached!"}</b>
+      <span>{replay ? "Daily " + dailyScore : personalBest ? "Best " + personalBest : limit + " moves"}</span>
+    </div>}
     <div className="log">
-      {!moves && <p className="log-note">Drag or tap neighboring letters, including diagonals. Use each tile twice to turn it purple.</p>}
-      {submittedWords.map(w => <div className="entry" key={w.timestamp + w.word}>
-        <b>{w.word}</b> {!!w.bonus && <span>+{w.bonus} <Zap /></span>} {w.score && <strong>+{w.score}</strong>}
+      {!moves && <p className="log-note">{colors
+        ? "Trace neighboring letters, including diagonals. Look for the lowest numbers to finish a layer."
+        : "Classic Grid · Drag or tap neighboring letters. Use each tile twice to turn it purple."}</p>}
+      {submittedWords.map(w => <div className="entry" key={w.word}>
+        <b>{w.word}</b>
+        {!!w.layerPoints && <span>Layer +{w.layerPoints}</span>}
+        {!w.layerPoints && !!w.bonus && <span>+{w.bonus} <Sparkles /></span>}
+        {!!w.power && <Zap />}
+        {!!w.score && <strong>+{w.score}</strong>}
       </div>).reverse()}
     </div>
-    <div className="medal-track" aria-label="Finish by move number to earn a medal">
-      {[8, 12, 15, 20].map(target => {
-        const label = MEDAL_CONFIGS[getMedalForMoves(target, true)].label;
-        return <div key={target} className={isWin && label === medal ? "earned" : target <= moves ? "passed" : ""}>
-          <Medal />{label}<b>≤{target}</b>
-        </div>;
-      })}
-    </div>
-    <div className="challenge"><Sparkles /><p><b>Cascade bonus</b>Use 5, 6 or 7+ letters to charge 1, 2 or 3 extra tiles.</p></div>
-    <div className="challenge"><Zap /><p><b>Lightning tile</b>Remix its row and earn 20 extra points.</p></div>
+    {colors ? <>
+      <div className="medal-track color-medals" aria-label="Score targets">
+        {medalOrder.map(name => <div key={name} className={score >= medalScores[name] ? "earned" : ""}>
+          <Medal />{MEDAL_CONFIGS[name].label}<b>{medalScores[name]}</b>
+        </div>)}
+      </div>
+      <div className="challenge"><Sparkles /><p><b>Fill a layer · +{LAYER_BONUS}</b>Raise all 25 tiles to level {layers + 1}. Higher levels carry over.</p></div>
+      <div className="challenge"><Zap /><p><b>Extra steps</b>5, 6 or 7+ letters boost 1, 2 or 3 more tiles. Lightning steps twice.</p></div>
+    </> : <>
+      <div className="medal-track" aria-label="Finish by move number to earn a medal">
+        {[8, 12, 15, 20].map(target => {
+          const label = MEDAL_CONFIGS[getMedalForMoves(target, true)].label;
+          return <div key={target} className={isWin && label === medal ? "earned" : target <= moves ? "passed" : ""}>
+            <Medal />{label}<b>≤{target}</b>
+          </div>;
+        })}
+      </div>
+      <div className="challenge"><Sparkles /><p><b>Cascade bonus</b>Use 5, 6 or 7+ letters to charge 1, 2 or 3 extra tiles.</p></div>
+      <div className="challenge"><Zap /><p><b>Lightning tile</b>Remix its row and earn 20 extra points.</p></div>
+    </>}
   </>;
 
   return <main className="arena grid">
-    <RoundTitle game="grid" number={number} practice={practice} change={change} newRound={shuffle} help={() => help("grid")} />
+    <RoundTitle game="grid" number={number} practice={practice} change={change} newRound={shuffle} help={() => colors ? help("grid") : setClassicHelp(true)} />
     <div className="play-area">
       <section className="board grid-board" aria-label="Grid board">
         <div className="meter">
           <div className={left <= 3 ? "warning" : ""}><b>{left}</b>Moves left</div>
-          <div><b>{purpleCount}<span>/25</span></b>Tiles maxed</div>
-          <div><b key={score}>{score}</b>Points</div>
+          {colors ? <>
+            <div className="color-score">
+              <b key={score}>{score}</b>Score
+            </div>
+            <div className="layer-count"><b>{filled}<span>/25</span></b>Layer {layers + 1} · +{LAYER_BONUS}</div>
+          </> : <>
+            <div><b>{purpleCount}<span>/25</span></b>Tiles maxed</div>
+            <div><b key={score}>{score}</b>Points</div>
+          </>}
         </div>
-        <div className="charge-track" aria-label="Charge progress">
+        {colors ? <div className="layer-track" role="progressbar" aria-label={"Tiles at level " + (layers + 1)}
+          aria-valuemin={0} aria-valuemax={25} aria-valuenow={filled}>
+          {tiles.map((_, i) => <i key={i} className={i < filled ? "filled" : ""} style={{ background: i < filled ? shade(layers + 1).fill : undefined }} />)}
+        </div> : <div className="charge-track" aria-label="Charge progress">
           <i style={{ width: tiles.reduce((s, t) => s + 2 * t.progress, 0) + "%" }} />
-        </div>
+        </div>}
         <div className="grid-slot">
           <div className="grid-mat">
             <div className="tile-grid" onPointerDown={e => trace(e, true)} onPointerMove={e => trace(e)}
@@ -225,12 +281,18 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle }: Play
               onContextMenu={e => e.preventDefault()}>
               {tiles.map((tile, i) => {
                 const picked = path.includes(i);
+                const tileShade = shade(tile.progress);
+                const extra = preview?.bonus.includes(i);
+                const label = colors ? tileShade.name + " level " + tile.progress : "tier " + (tile.progress + 1);
                 return <button key={i} aria-label={tile.char + ", row " + (tile.row + 1) + ", column " + (tile.col + 1) +
-                  ", tier " + (tile.progress + 1) + (tile.isPower ? ", lightning" : "")}
-                  className={"cell tier-" + tile.progress + (picked ? " picked" : "")}
+                  ", " + label + (tile.isPower ? ", lightning" : "") + (extra ? ", bonus" : "")}
+                  style={colors && !picked ? { backgroundColor: tileShade.fill } : undefined}
+                  className={"cell " + (colors ? "color-cell" : "tier-" + tile.progress) +
+                    (picked ? " picked" : "") + (extra ? " extra" : "")}
                   disabled={isEnded} aria-pressed={picked} onClick={e => { if (e.detail === 0) select(i, false); }}>
                   <b key={tile.char}>{tile.char}</b>
-                  <span className="level">{tile.progress === 2 ? <Check /> : tile.progress === 1 ? "•" : ""}</span>
+                  {colors ? <span key={tile.progress} className="tile-level">{tile.progress || ""}</span> :
+                    <span className="level">{tile.progress === 2 ? <Check /> : tile.progress === 1 ? "•" : ""}</span>}
                   {tile.isPower && <Zap className="bolt" fill="#ffda52" />}
                   {picked && <small>{path.indexOf(i) + 1}</small>}
                   {bonus.includes(i) && <span key={moves} className="pop">+1</span>}
@@ -254,30 +316,41 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle }: Play
             <button className="primary" disabled={path.length < 4} onClick={submit}>Submit <ArrowRight /></button>
           </div>}
         <div className="grid-footer">
-          <div className="key-info grid-legend">
+          {colors ? <ColorScale /> : <div className="key-info grid-legend">
             <p><i className="tier-0" />Fresh</p><ArrowRight /><p><i className="tier-1" />Charged</p><ArrowRight /><p><i className="tier-2" />Max</p>
-          </div>
+          </div>}
           <button className="grid-words" aria-haspopup="dialog" onClick={() => setShowWords(true)}
-            aria-label={`Words found, ${moves} of ${GRID_LIMIT}. View words and medals`}>
-            <List /> Words {moves}/{GRID_LIMIT}
+            aria-label={`Words found, ${moves} of ${limit}. View words and medals`}>
+            <List /> Words {moves}/{limit}
           </button>
         </div>
       </section>
       <aside className="tracker">
-        <h2><List /> Words found <small>{moves}/{GRID_LIMIT}</small></h2>
+        <h2><List /> Words found <small>{moves}/{limit}</small></h2>
         {details}
       </aside>
     </div>
+    {classicHelp && <Rules game="grid" classic close={() => setClassicHelp(false)} />}
     {showWords && <Modal title="Words & medals" accent="grid" close={() => setShowWords(false)}>
       <div className="grid">
-        <b>Words found · {moves}/{GRID_LIMIT}</b>
+        <b>Words found · {moves}/{limit}</b>
         {details}
       </div>
     </Modal>}
     {result && <Result game="grid" won={isWin} title={isWin ? medal + " grid!" : "Out of moves"}
-      summary={purpleCount + "/25 tiles maxed · " + moves + " moves · " + score + " points" + (practice ? " · Practice" : "")}
+      summary={(colors ? score + " points · " + layerText : purpleCount + "/25 tiles maxed · " + moves + " moves · " + score + " points") +
+        (practice ? " · Practice" : "")}
       share={share} awards={round.awards} fresh={fresh} close={() => { setResult(false); setFresh(false); }}>
+      {colors && <div className="color-recap" aria-label="Score breakdown">
+        <b>{score - layers * LAYER_BONUS} color steps</b> + <b>{layers * LAYER_BONUS} layer points</b>
+      </div>}
+      {!practice && colors && round.newBest && <p className="replay-note">New personal best!</p>}
+      {replay && <p className="replay-note">{score > dailyScore ? "You beat your daily by " + (score - dailyScore) + "!" :
+        score === dailyScore ? "You matched your daily!" : "Daily score · " + dailyScore}</p>}
       <p className="muted">Longest word · {submittedWords.reduce((a, w) => a.length >= w.word.length ? a : w.word, "")}</p>
+      {colors && (!practice || replay) && <button className="subtle" onClick={retry}>
+        <RotateCcw /> Beat {replay ? dailyScore : score} in practice
+      </button>}
       {!practice && <NextDaily day={day} current="grid" won={isWin} />}
       <button className={practice ? "primary" : "subtle"} onClick={shuffle}><RotateCcw /> New practice board</button>
     </Result>}

@@ -1,9 +1,12 @@
+import { colorMedal, type GridRules } from "./grid/colors";
 import { localData } from "./localData";
 // Grid-specific storage for stats and leaderboard
 import type { Tile } from './grid/gridGenerator';
 import { loadTieredProgress, saveTieredProgress, TieredProgress, getMedalForMoves, MedalType } from './gridAchievements';
 
 export interface SubmittedWord {
+  layerPoints?: number;
+  power?: number;
   word: string;
   timestamp: number;
   score?: number;
@@ -28,7 +31,22 @@ export interface MedalCounts {
   bronze: number;
 }
 
+export interface GridResult {
+  dateSeed: string;
+  moves: number;
+  wordsUsed: number;
+  timeToCompleteMs?: number;
+  score?: number;
+  rules?: GridRules;
+  layers?: number;
+  hintsUsed?: number;
+  topLevel?: number;
+}
+
 export interface GridStats {
+  bestColorScore: number;
+  bestColorLayers: number;
+  colorRounds: number;
   gamesPlayed: number;
   gamesCompleted: number;
   gamesLost: number;
@@ -50,13 +68,7 @@ export interface GridStats {
   lastPlayedDate: string | null;
   lastWinDate: string | null;
   lastLossDate?: string;
-  completedGames: Array<{
-    dateSeed: string;
-    moves: number;
-    wordsUsed: number;
-    timeToCompleteMs?: number;
-    completedAt: string;
-  }>;
+  completedGames: Array<GridResult & { completedAt: string }>;
   // Tiered achievement tracking
   totalCascadeUpgrades: number;
   sixLetterWords: number;
@@ -79,6 +91,7 @@ const DEFAULT_MEDALS: MedalCounts = {
 
 export const loadGridStats = (): GridStats => {
   const defaults: GridStats = {
+    bestColorScore: 0, bestColorLayers: 0, colorRounds: 0,
     gamesPlayed: 0,
     gamesCompleted: 0,
     gamesLost: 0,
@@ -107,7 +120,10 @@ export const loadGridStats = (): GridStats => {
   try {
     const parsed = JSON.parse(localData.getItem(GRID_STATS_KEY) ?? "null");
     if (!parsed) return defaults;
-    return { ...defaults, ...parsed, medals: { ...defaults.medals, ...parsed.medals } };
+    return {
+      ...defaults, ...parsed, medals: { ...defaults.medals, ...parsed.medals },
+      completedGames: Array.isArray(parsed.completedGames) ? parsed.completedGames.filter(g => Number.isInteger(g?.moves)) : [],
+    };
   } catch { return defaults; }
 };
 
@@ -295,51 +311,42 @@ export const recordCascadeUpgrade = (count: number): void => {
  * Records a Grid game win/completion
  * Updates all completion stats, streaks, and leaderboard
  */
-export const recordGridWin = (payload: {
-  dateSeed: string;
-  moves: number;
-  wordsUsed: number;
-  timeToCompleteMs?: number;
-  score?: number;
-}): void => {
+export const recordGridWin = (payload: GridResult): void => {
   try {
     const stats = loadGridStats();
     const alias = loadGridAlias();
     
     if (stats.lastWinDate === payload.dateSeed) return;
     stats.gamesCompleted += 1;
-    stats.bestScore = Math.max(stats.bestScore, payload.score ?? 0);
-    
-    // Update best moves
-    if (stats.bestMoves === null || payload.moves < stats.bestMoves) {
-      stats.bestMoves = payload.moves;
-      stats.bestMovesDate = payload.dateSeed;
-
+    const colors = payload.rules === "colors";
+    // Keep personal bests in their original units. A 15-word score cannot
+    // replace a Classic record for fewest moves or its old point total.
+    if (colors) {
+      stats.colorRounds++;
+      stats.bestColorScore = Math.max(stats.bestColorScore, payload.score ?? 0);
+      stats.bestColorLayers = Math.max(stats.bestColorLayers, payload.layers ?? 0);
+    } else {
+      stats.bestScore = Math.max(stats.bestScore, payload.score ?? 0);
+      if (stats.bestMoves === null || payload.moves < stats.bestMoves) {
+        stats.bestMoves = payload.moves;
+        stats.bestMovesDate = payload.dateSeed;
+      }
     }
-    
-    // Add to completed games
-    stats.completedGames.push({
-      dateSeed: payload.dateSeed,
-      moves: payload.moves,
-      wordsUsed: payload.wordsUsed,
-      timeToCompleteMs: payload.timeToCompleteMs,
-      completedAt: new Date().toISOString(),
-    });
-    
+    stats.completedGames.push({ ...payload, completedAt: new Date().toISOString() });
+
     // Keep only last 30
     if (stats.completedGames.length > 30) {
       stats.completedGames = stats.completedGames.slice(-30);
     }
     
-    // Update histogram
-    const bucket = getHistogramBucket(payload.moves);
-    stats.movesHistogram[bucket] = (stats.movesHistogram[bucket] || 0) + 1;
-    
-    // Calculate avg and median from all completed games
-    const completedMoves = stats.completedGames.map(g => g.moves);
-    stats.avgMovesCompleted = completedMoves.reduce((a, b) => a + b, 0) / completedMoves.length;
-    stats.medianMovesCompleted = calculateMedian(completedMoves);
-    
+    if (!colors) {
+      const bucket = getHistogramBucket(payload.moves);
+      stats.movesHistogram[bucket] = (stats.movesHistogram[bucket] || 0) + 1;
+      const completedMoves = stats.completedGames.filter(g => g.rules !== "colors").map(g => g.moves);
+      stats.avgMovesCompleted = completedMoves.reduce((a, b) => a + b, 0) / completedMoves.length;
+      stats.medianMovesCompleted = calculateMedian(completedMoves);
+    }
+
     // Calculate completion rate
     stats.completionRate = stats.gamesPlayed > 0 ? stats.gamesCompleted / stats.gamesPlayed : 0;
     
@@ -356,8 +363,7 @@ export const recordGridWin = (payload: {
     // Track max streak
     stats.maxStreakDays = Math.max(stats.maxStreakDays || 0, stats.streakDays);
     
-    // Award medal based on moves
-    const medal = getMedalForMoves(payload.moves, true);
+    const medal = colors ? colorMedal(payload.score ?? 0) : getMedalForMoves(payload.moves, true);
     if (medal !== 'none') {
       stats.medals[medal] += 1;
 
@@ -376,10 +382,10 @@ export const recordGridWin = (payload: {
     tiered.max_win_streak = Math.max(tiered.max_win_streak, stats.streakDays);
     
     // Track efficiency wins
-    if (payload.moves <= 15) tiered.efficient_wins_15 += 1;
-    if (payload.moves <= 12) tiered.efficient_wins_12 += 1;
-    if (payload.moves <= 10) tiered.efficient_wins_10 += 1;
-    if (payload.moves <= 8) tiered.efficient_wins_8 += 1;
+    if (!colors && payload.moves <= 15) tiered.efficient_wins_15 += 1;
+    if (!colors && payload.moves <= 12) tiered.efficient_wins_12 += 1;
+    if (!colors && payload.moves <= 10) tiered.efficient_wins_10 += 1;
+    if (!colors && payload.moves <= 8) tiered.efficient_wins_8 += 1;
     
     // Track speed wins
     if (payload.timeToCompleteMs) {
@@ -391,8 +397,8 @@ export const recordGridWin = (payload: {
     
     saveTieredProgress(tiered);
     
-    // Add to leaderboard
-    addGridLeaderboardEntry({
+    // The legacy board ranks by fewest moves and cannot compare color scores.
+    if (!colors) addGridLeaderboardEntry({
       id: crypto.randomUUID(),
       dateSeed: payload.dateSeed,
       moves: payload.moves,
@@ -443,6 +449,9 @@ export const recordGridLoss = (payload: {
 };
 
 export interface GridGameState {
+  rules?: GridRules;
+  layers?: number;
+  newBest?: boolean;
   grid: Tile[][];
   selected: Tile[];
   submittedWords: SubmittedWord[];

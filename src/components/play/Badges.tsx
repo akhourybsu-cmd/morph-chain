@@ -23,6 +23,8 @@ const symbols: Record<string, LucideIcon> = {
   hard_mode_streak_3: Swords, hard_mode_streak_7: Mountain, hard_mode_perfect: Gem, hard_mode_both: Trophy,
   vowel_master: ALargeSmall, consonant_king: Crown, recovery_expert: Undo2, clutch_player: Hourglass,
   explorer: Compass, word_collector: Library, lexicon_master: BookOpen, palindrome_path: Repeat2, lucky_seven: Clover,
+  first_layer: Layers, three_layers: Sparkles, full_spectrum: Star, grid_century: Trophy,
+  grid_platinum: Gem, grid_solo: LightbulbOff,
   first_grid_win: Grid2X2, efficient_solver: Goal, speedster: Timer, word_hunter: Target, long_word_finder: BookOpen,
   power_player: Zap, corner_start: CornerDownRight, diagonal_master: Sparkles, perfect_grid: Gem,
   clutch_victory: Hourglass, monster_chain: BookMarked, no_reuse_win: Layers, speed_demon: Flame, minimalist: Crown,
@@ -126,7 +128,7 @@ export function BadgeFiles({ day, refresh }: { day: string; refresh: () => void 
   </details>;
 }
 
-const highlights = ["double_perfect", "hard_mode_perfect", "perfect_grid", "perfect_solve", "unassisted",
+const highlights = ["grid_platinum", "three_layers", "grid_solo", "grid_century", "double_perfect", "hard_mode_perfect", "perfect_grid", "perfect_solve", "unassisted",
   "hard_mode_both", "week_warrior", "both_lengths", "monster_chain", "clutch_victory", "first_grid_win", "first_win"];
 
 export function RoundBadges({ game, awards, fresh }: { game: AwardGame; awards?: string[]; fresh: boolean }) {

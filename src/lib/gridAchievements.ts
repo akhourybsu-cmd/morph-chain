@@ -1,3 +1,4 @@
+import { medalScores, type GridRules } from "./grid/colors";
 import { localData } from "./localData";
 import { credit, readBook } from "./awardStore";
 // Achievement system for Morph Grid with tiered progression
@@ -94,6 +95,9 @@ export interface TieredAchievement {
   };
 }
 
+// Legacy badges remain visible to anyone who earned them.
+export const classicBadges = ["efficient_solver", "perfect_grid", "clutch_victory", "no_reuse_win", "minimalist", "word_hunter"];
+
 // Flat achievements (one-time unlocks)
 export const GRID_ACHIEVEMENTS: Record<string, Achievement> = {
   first_grid_win: {
@@ -102,6 +106,30 @@ export const GRID_ACHIEVEMENTS: Record<string, Achievement> = {
     description: 'Complete your first Morph Grid puzzle',
     icon: '🎯',
     flavorText: 'Welcome to the grid!',
+  },
+  first_layer: {
+    id: "first_layer", title: "Full Palette", description: "Give every tile at least one color step",
+    icon: "🎨", flavorText: "Every corner counts!",
+  },
+  three_layers: {
+    id: "three_layers", title: "Triple Layer", description: "Raise all 25 tiles to level 3 in one game",
+    icon: "🌈", flavorText: "Three layers deep!",
+  },
+  full_spectrum: {
+    id: "full_spectrum", title: "Full Spectrum", description: "Take one tile through all six colors",
+    icon: "✨", flavorText: "Every shade!",
+  },
+  grid_century: {
+    id: "grid_century", title: "Color Century", description: "Reach 100 color points in one game",
+    icon: "💯", flavorText: "Triple digits!",
+  },
+  grid_platinum: {
+    id: "grid_platinum", title: "Platinum Palette", description: "Earn a platinum medal with " + medalScores.platinum + "+ points",
+    icon: "💎", flavorText: "Brilliant work!",
+  },
+  grid_solo: {
+    id: "grid_solo", title: "Freehand", description: "Finish a daily color game without a hint",
+    icon: "💡", flavorText: "All yours!",
   },
   efficient_solver: {
     id: 'efficient_solver',
@@ -321,6 +349,11 @@ export const TIER_BG_COLORS: Record<AchievementTier, string> = {
 };
 
 export interface GridAchievementContext {
+  rules?: GridRules;
+  layers?: number;
+  topLevel?: number;
+  score?: number;
+  hintsUsed?: number;
   won: boolean;
   moves: number;
   wordsSubmitted: number;
@@ -340,7 +373,14 @@ export const checkGridAchievements = (context: GridAchievementContext): string[]
   const earned: string[] = [];
 
   // Word and path achievements still count on a board that ran out of moves.
-  if (context.wordsSubmitted >= 15) earned.push('word_hunter');
+  if (context.rules === "colors") {
+    if (context.layers >= 1) earned.push("first_layer");
+    if (context.layers >= 3) earned.push("three_layers");
+    if (context.topLevel >= 6) earned.push("full_spectrum");
+    if (context.score >= 100) earned.push("grid_century");
+    if (context.won && context.score >= medalScores.platinum) earned.push("grid_platinum");
+    if (context.won && context.hintsUsed === 0) earned.push("grid_solo");
+  } else if (context.wordsSubmitted >= 15) earned.push("word_hunter");
   if (context.longestWord >= 7) earned.push('long_word_finder');
   if (context.longestWord >= 9) earned.push('monster_chain');
   if (context.usedPowerTile) earned.push('power_player');
@@ -348,26 +388,13 @@ export const checkGridAchievements = (context: GridAchievementContext): string[]
   if (context.usedDiagonal) earned.push('diagonal_master');
   if (!context.won) return earned;
 
-  if (context.reusedMaxTile === false) earned.push('no_reuse_win');
-
-  // First Grid Win
-  if (context.totalWins >= 1) {
-    earned.push('first_grid_win');
-  }
-
-  // Efficient Solver - 10 moves or fewer
-  if (context.moves <= 10) {
-    earned.push('efficient_solver');
-  }
-
-  // Perfect Grid - 8 moves or fewer
-  if (context.moves <= 8) {
-    earned.push('perfect_grid');
-  }
-
-  // Clutch Victory - move 19 or 20
-  if (context.moves >= 19) {
-    earned.push('clutch_victory');
+  if (context.totalWins >= 1) earned.push("first_grid_win");
+  if (context.rules !== "colors") {
+    if (context.reusedMaxTile === false) earned.push("no_reuse_win");
+    if (context.moves <= 10) earned.push("efficient_solver");
+    if (context.moves <= 8) earned.push("perfect_grid");
+    if (context.moves >= 19) earned.push("clutch_victory");
+    if (context.wordsSubmitted <= 6) earned.push("minimalist");
   }
 
   // Speedster - under 3 minutes
@@ -378,11 +405,6 @@ export const checkGridAchievements = (context: GridAchievementContext): string[]
   // Speed Demon - under 90 seconds
   if (context.timeMs < 90000) {
     earned.push('speed_demon');
-  }
-
-  // Minimalist - only 6 words
-  if (context.wordsSubmitted <= 6) {
-    earned.push('minimalist');
   }
 
   return earned;

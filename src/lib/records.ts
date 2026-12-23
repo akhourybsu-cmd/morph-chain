@@ -104,8 +104,13 @@ export function recordGrid(step: NonNullable<ReturnType<typeof advanceGrid>>) {
   recordGridSubmit(word, points.power > 0, tiles.filter(t => t.stabilized).length);
   if (bonus.length) recordCascadeUpgrade(bonus.length);
   const timeMs = Math.max(0, Date.now() - next.startTime);
+  const topLevel = Math.max(...next.grid.flat().map(t => t.progress));
   if (next.isEnded) {
-    const payload = { dateSeed, moves, wordsUsed: moves, timeToCompleteMs: timeMs };
+    if (next.rules === "colors") next.newBest = next.score > loadGridStats().bestColorScore;
+    const payload = {
+      dateSeed, moves, wordsUsed: moves, timeToCompleteMs: timeMs,
+      rules: next.rules, hintsUsed: next.hintsUsed, layers: next.layers, topLevel,
+    };
     if (next.isWin) recordGridWin({ ...payload, score: next.score });
     else recordGridLoss({ ...payload, purpleCount: next.purpleCount });
   }
@@ -113,7 +118,7 @@ export function recordGrid(step: NonNullable<ReturnType<typeof advanceGrid>>) {
   // Carry this board's list forward so the end screen includes earlier feats.
   const stats = loadGridStats();
   const earned = checkGridAchievements({
-    ...next, won: next.isWin, wordsSubmitted: moves, timeMs,
+    ...next, topLevel, won: next.isWin, wordsSubmitted: moves, timeMs,
     longestWord: Math.max(...submittedWords.map(w => w.word.length)),
     currentStreak: stats.streakDays, totalWins: stats.gamesCompleted, mutationCount: moves,
     usedPowerTile: !!next.usedPowerTile, usedCorner: !!next.usedCorner, usedDiagonal: !!next.usedDiagonal,

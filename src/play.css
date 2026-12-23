@@ -607,6 +607,58 @@ svg { display: block; flex-shrink: 0; }
 .grid-legend svg { width: 13px; color: var(--muted); }
 .grid-board .actions { margin-top: 0; }
 
+/* Grid color levels repeat, but the number on each tile keeps climbing. */
+.color-scale { display: inline-flex; gap: 4px; align-items: center; justify-content: center; }
+.color-scale i {
+  display: grid; place-items: center; border-radius: 7px; color: var(--ink); border: 1.5px solid;
+  width: 26px; height: 24px; font: 800 13px/1 var(--heavy); font-style: normal;
+}
+.color-example { display: flex; justify-content: center; }
+.grid-footer .color-scale { margin-top: 13px; }
+.layer-track {
+  width: 96%; display: grid; grid-template-columns: repeat(25,minmax(0,1fr)); gap: 3px;
+  margin: 13px auto 10px; height: 9px;
+}
+.layer-track i { border-radius: 4px; background: var(--line); transition: background-color .24s; }
+.layer-track i.filled { box-shadow: inset 0 0 0 1px #1d1c2b55; }
+.color-cell .tile-level {
+  position: absolute; bottom: 5%; right: 8%; font: 820 clamp(9px, 3.1cqw, 14px)/1 var(--heavy);
+  color: var(--ink); animation: bloom .3s both;
+}
+.cell.color-cell.extra { outline: 2px dashed #7451b0; outline-offset: -5px; }
+.cell.color-cell.extra::after {
+  content: "+"; position: absolute; bottom: 4%; left: 5%; font: 850 3.8cqw/1 var(--heavy);
+  border-radius: 50%; width: 4cqw; background: var(--ink); color: white;
+}
+.color-target {
+  font-size: 14px; margin: 4px 0 9px; display: flex; align-items: center;
+  gap: 6px; color: var(--ink); background: var(--tint); border-radius: 11px; padding: 10px;
+}
+.color-target svg { fill: var(--gold); width: 17px; height: 19px; }
+.color-target span { margin-left: auto; font-weight: 660; font-size: 12px; white-space: nowrap; }
+.color-medals div:nth-child(1) svg { fill: #e99f6d; }
+.color-medals div:nth-child(2) svg { fill: #d4dbec; }
+.color-medals div:nth-child(3) svg { fill: var(--gold); }
+.color-medals div:nth-child(4) svg { fill: #bef3f3; }
+.color-recap { background: var(--tint); color: var(--ink); border-radius: 12px; padding: 10px; font-size: 15px; }
+.grid .entry > svg { margin: 0; }
+@container play (max-height: 580px) {
+  .grid-board .layer-track { margin-block: 8px 6px; height: 7px; }
+  .grid-footer .color-scale { margin-top: 7px; }
+  .grid .tracker .color-target { padding: 7px; margin-block: 0 5px; }
+}
+@media (max-width: 760px), (max-height: 530px) {
+  .grid-footer .color-scale { margin: 0; gap: 3px; }
+  .grid-footer .color-scale i { width: clamp(18px, 6.8cqw, 25px); height: 22px; border-radius: 6px; font-size: 12px; }
+  .layer-track { gap: 2px; margin-block: 10px 7px; height: 7px; }
+  .layer-count { font-size: 12px; }
+}
+@media (max-width: 365px) {
+  .grid-board .meter { font-size: 12px; }
+  .grid-board .layer-count { font-size: 11px; }
+}
+
+
 
 @media (min-width: 761px) and (max-height: 890px) {
   .arena.grid { --pad: 20px; }

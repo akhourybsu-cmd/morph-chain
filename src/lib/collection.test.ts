@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { readFileSync } from "node:fs";
 import { badgeBackup, badgeList, catalogs, collection, importBadges, recoverAwards } from "./collection";
 import { chainGoals, checkChainAchievements, getChainAchievements, milestoneAwards, saveChainAchievements, type ChainAchievementContext } from "./chainAchievements";
-import { checkGridAchievements, saveGridAchievements, type GridAchievementContext } from "./gridAchievements";
+import { classicBadges, checkGridAchievements, saveGridAchievements, type GridAchievementContext } from "./gridAchievements";
 import { loadStats, saveStats, saveGameState } from "./storage";
 import { loadGridStats, saveGridStats } from "./gridStorage";
 import { advanceGrid, openGrid } from "./grid/round";
@@ -61,7 +61,9 @@ describe("Achievement criteria", () => {
       usedPowerTile: true, purpleCount: 25, currentStreak: 1, totalWins: 1, mutationCount: 6,
       usedCorner: true, usedDiagonal: true, reusedMaxTile: false };
     const slow = { ...game, moves: 19, wordsSubmitted: 19, timeMs: 180000, reusedMaxTile: true };
-    expect(new Set([game, slow].flatMap(checkGridAchievements))).toEqual(new Set(Object.keys(catalogs.grid)));
+    const colors = { ...game, rules: "colors" as const, moves: 15, wordsSubmitted: 15, layers: 4, score: 140, topLevel: 7, hintsUsed: 0 };
+    expect(new Set([game, slow, colors].flatMap(checkGridAchievements))).toEqual(new Set(Object.keys(catalogs.grid)));
+    expect(checkGridAchievements(colors).some(id => classicBadges.includes(id))).toBe(false);
     expect(checkGridAchievements({ ...slow, won: false })).toContain("word_hunter");
     expect(checkGridAchievements({ ...slow, won: false })).not.toContain("clutch_victory");
     expect(checkGridAchievements(slow)).not.toContain("no_reuse_win");

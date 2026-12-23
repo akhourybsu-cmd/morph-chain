@@ -1,3 +1,5 @@
+import { shade } from "@/lib/grid/colors";
+
 // A playable example on each box. The connecting strokes run behind the
 // letters, just as they do on the board.
 function Spark({ x, y, size, color = "#ffdb56", turn = 0 }: {
@@ -22,6 +24,7 @@ function Key({ x, y, letter, color, size = 54 }: {
 
 export function CoverArt({ chain }: { chain: boolean }) {
   const trace = [0, 4, 5, 7];
+  const levels = [0, 1, 2, 4, 0, 0, 3, 0, 1];
   return <svg aria-hidden="true" viewBox="0 0 400 205" fill="none" className="cover-art"
     stroke="#1d1c2b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
     {chain ? <>
@@ -47,7 +50,7 @@ export function CoverArt({ chain }: { chain: boolean }) {
           <rect x="-9" y="-12" rx="17" width="172" height="178" fill="#efe8ff" />
           {[..."GAETRILDS"].map((letter, i) => <Key key={i} x={i % 3 * 53} y={Math.floor(i / 3) * 53}
             letter={letter} size={47}
-            color={trace.includes(i) ? "#ffda55" : "#fffdf6"} />)}
+            color={trace.includes(i) ? "#ffda55" : shade(levels[i]).fill} />)}
           <path d="M40 40 60 60 M96 76H110 M113 93 93 113" strokeWidth="8" />
           <path d="M40 40 60 60 M96 76H110 M113 93 93 113" stroke="#ffda55" strokeWidth="3" />
         </g>

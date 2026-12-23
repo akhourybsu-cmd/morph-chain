@@ -31,7 +31,7 @@ function Box({ game, status, help, to }: { game: Game; status: string; help: () 
       <div className="box-text">
         <h2>{name}</h2>
         <p>{chain ? "Change one letter at a time to reach the goal word." :
-          "Connect letters to power up every tile on a shifting grid."}</p>
+          "Trace words and build layers of color in 15 moves."}</p>
       </div>
       <span className="primary box-button"><Play fill="currentColor" />{status}{status === "Play" && (chain ? " Chain" : " Grid")}</span>
     </Link>
@@ -65,7 +65,7 @@ export default function GameSelector({ day, number, help }: PlayProps) {
         <b>{count === 2 ? "Daily sweep!" : "Daily progress"}</b>
         <div className="stars">
           {stars.map((won, i) => <Link key={i} to={["/chain", "/grid"][i]}
-            aria-label={["4-letter Chain", "Grid"][i] + (won ? " solved" : " unsolved")}
+            aria-label={["4-letter Chain", "Grid"][i] + (won ? " finished" : " unfinished")}
             title={["4-letter Chain", "Grid"][i]}>
             <Star className={won ? "gold" : ""} /></Link>)}
         </div>

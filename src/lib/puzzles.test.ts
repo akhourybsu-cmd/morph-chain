@@ -163,10 +163,10 @@ describe("Grid round", () => {
     expect(gridError({ ...s, submittedWords: [{ word, timestamp: 1 }] }, s.route)).toMatch(/already/);
   });
 
-  it("replays the complete evolving grid for 366 consecutive daily seeds", () => {
+  it("replays the complete evolving Classic grid for 366 consecutive daily seeds", () => {
     for (let dayIndex = 0; dayIndex < 366; dayIndex++) {
       const seed = new Date(Date.UTC(2026, 11, 22 + dayIndex)).toISOString().slice(0, 10);
-      let s = openGrid(seed, null, 1);
+      let s = openGrid(seed, null, 1, "classic");
       while (!s.isEnded) {
         const before = s.grid.flat().map(t => t.progress);
         const result = advanceGrid(s, s.route, 2)!;
@@ -181,8 +181,8 @@ describe("Grid round", () => {
     }
   }, 30000);
 
-  it("restores precisely the same next board, bonuses, score and power usage", () => {
-    const s = openGrid(day);
+  it("restores the Classic board, bonuses, score and power usage", () => {
+    const s = openGrid(day, null, 1, "classic");
     const path = [0, 1, 2, 3, 4, 9, 8];
     path.forEach((p, i) => { s.grid.flat()[p].char = "LETTERS"[i]; });
     s.grid[0][0].isPower = true;
@@ -250,7 +250,7 @@ describe("Daily records", () => {
   });
 
   it("credits each Grid word, win, high score and medal exactly once on repeated saves", () => {
-    let s = openGrid(day);
+    let s = openGrid(day, null, Date.now(), "classic");
     while (!s.isEnded) {
       const step = advanceGrid(s, s.route)!;
       s = recordGrid(step);

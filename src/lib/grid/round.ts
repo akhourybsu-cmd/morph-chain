@@ -4,9 +4,11 @@ import { morphGrid, morphPowerRow } from "./morphMechanics";
 import { calculateWordScore } from "./scoring";
 import { isValidWord } from "./dictionary";
 import type { GridGameState } from "../gridStorage";
+import { CLASSIC_MOVES, COLOR_MOVES, colorMove, colorProgress, type GridRules } from "./colors";
 
-export const GRID_LIMIT = 20;
+export const gridLimit = (rules: GridRules) => rules === "classic" ? CLASSIC_MOVES : COLOR_MOVES;
 export type GridRound = GridGameState & {
+  rules: GridRules;
   route: number[];
   score: number;
   hintsUsed: number;
@@ -46,7 +48,7 @@ export function wordOn(grid: Tile[][], path: number[]) {
 }
 
 export function gridError(round: GridRound, path: number[]): string | null {
-  if (round.isEnded || round.moves >= GRID_LIMIT) return "Round complete";
+  if (round.isEnded || round.moves >= gridLimit(round.rules)) return "Round complete";
   if (path.length < 4) return "Connect at least 4 letters.";
   if (!isPath(path)) return "Use neighboring tiles once each.";
   const word = wordOn(round.grid, path);
@@ -55,16 +57,17 @@ export function gridError(round: GridRound, path: number[]): string | null {
   return null;
 }
 
-// Always include every row among the candidates. For n unfinished tiles,
+// Classic mode always includes every row among the candidates. For n unfinished tiles,
 // some row covers at least ceil(n/5) of them. A five-letter play also
 // charges one more unfinished tile outside the path when possible.
 // With r charges left, n >= ceil(r/2). Even the worst-case sequence
 // 50,44,38,33,28,24,20,17,14,11,8,6,4,2,1,0 fits in 15 of the 20 moves.
 // Alternate plays can cost tempo. The route is rebuilt after every morph.
-function weave(grid: Tile[][], played: Set<string>, rng: SeededRandom) {
+function weave(grid: Tile[][], played: Set<string>, rng: SeededRandom, rules: GridRules) {
   const flat = grid.flat();
   let best: number[] = [];
-  let bestValue = -1;
+  let bestValue = -Infinity;
+  const lowest = Math.min(...flat.map(t => t.progress));
   for (let attempt = 0; attempt < 72; attempt++) {
     const path = [rng.choice(cells)];
     while (path.length < 5) {
@@ -76,7 +79,12 @@ function weave(grid: Tile[][], played: Set<string>, rng: SeededRandom) {
       path.splice(0, path.length, ...cells.slice(5 * attempt, 5 * attempt + 5));
     }
     if (path.length !== 5) continue;
-    const value = path.reduce((sum, p) => sum + [11, 10, 0][flat[p].progress], 0) + rng.next();
+    // Keep a familiar word near the tiles the player needs for the next layer.
+    const value = path.reduce((sum, p) => {
+      const t = flat[p];
+      if (rules === "classic") return sum + [11, 10, 0][t.progress];
+      return sum + (t.progress === lowest ? 10 : 0) + (t.isPower ? 2 : 0) - t.progress * .2;
+    }, 0) + rng.next();
     if (value > bestValue) {
       bestValue = value;
       best = path;
@@ -102,34 +110,42 @@ function weave(grid: Tile[][], played: Set<string>, rng: SeededRandom) {
   return best;
 }
 
-export function openGrid(seed: string, saved?: GridGameState | null, now = Date.now()): GridRound {
+export function openGrid(seed: string, saved?: GridGameState | null, now = Date.now(), freshRules: GridRules = "colors"): GridRound {
   const rng = new SeededRandom(seed + "-morph");
-  if (saved?.dailySeed === seed && saved.grid?.length === 5 &&
+  // A board that already spent a turn or hint keeps its original rules and
+  // receipt. All new daily and practice boards use the color score.
+  const rules = saved?.rules ?? (saved?.moves || saved?.hintsUsed ? "classic" : freshRules);
+  const colors = rules === "colors";
+  if (saved?.dailySeed === seed && (colors || rules === "classic") &&
+      Array.isArray(saved.grid) && saved.grid.length === 5 &&
       saved.grid.every((row, r) => Array.isArray(row) && row.length === 5 && row.every((t, c) =>
-        t?.row === r && t.col === c && /^[A-Z]$/.test(t.char) && [0, 1, 2].includes(t.progress))) &&
+        t?.row === r && t.col === c && /^[A-Z]$/.test(t.char) && Number.isInteger(t.progress) &&
+        t.progress >= 0 && t.progress <= (colors ? 2 * saved.moves : 2))) &&
       Array.isArray(saved.submittedWords) && saved.submittedWords.every(w => typeof w?.word === "string") &&
-      saved.moves === saved.submittedWords.length && saved.moves <= GRID_LIMIT) {
+      saved.moves === saved.submittedWords.length && saved.moves <= gridLimit(rules)) {
     const grid = saved.grid.map(row => row.map(tile => ({ ...tile })));
     if (saved.rngState !== undefined) rng.restoreState(saved.rngState);
-    const purpleCount = grid.flat().filter(t => t.progress === 2).length;
-    const isWin = purpleCount === 25;
+    const levels = grid.flat().map(t => t.progress);
+    const purpleCount = levels.filter(level => level >= 2).length;
+    const { layers, score } = colorProgress(levels);
+    const isWin = colors ? saved.moves === COLOR_MOVES : purpleCount === 25;
     const round: GridRound = {
-      ...saved, grid, selected: [], score: saved.score ?? 0, route: saved.route ?? [],
-      rngState: rng.getState(), hintsUsed: saved.hintsUsed ?? 0,
-      isWin, isEnded: isWin || saved.moves === GRID_LIMIT, purpleCount,
+      ...saved, rules, grid, selected: [], score: colors ? score : saved.score ?? 0, route: saved.route ?? [],
+      layers: colors ? layers : undefined, rngState: rng.getState(), hintsUsed: saved.hintsUsed ?? 0,
+      isWin, isEnded: isWin || saved.moves === gridLimit(rules), purpleCount,
     };
-    // Upgrade unfinished games from the old generator without losing charges.
     if (!round.isEnded && (!Array.isArray(round.route) || round.route.length !== 5 || gridError(round, round.route))) {
-      round.route = weave(grid, new Set(saved.submittedWords.map(w => w.word)), rng);
+      round.route = weave(grid, new Set(saved.submittedWords.map(w => w.word)), rng, rules);
       round.rngState = rng.getState();
     }
+    if (round.isEnded) round.route = [];
     return round;
   }
   const grid = generateDailyGrid(seed);
-  const route = weave(grid, new Set(), rng);
+  const route = weave(grid, new Set(), rng, freshRules);
   grid.flat()[rng.choice(cells)].isPower = true;
   return {
-    grid, route, dailySeed: seed, moves: 0, purpleCount: 0, score: 0, submittedWords: [],
+    rules: freshRules, layers: freshRules === "colors" ? 0 : undefined, grid, route, dailySeed: seed, moves: 0, purpleCount: 0, score: 0, submittedWords: [],
     selected: [], isWin: false, isEnded: false, hintsUsed: 0, startTime: now, morphCount: 0,
     stabilizationCount: 0, rngState: rng.getState(),
   };
@@ -142,39 +158,46 @@ export function advanceGrid(round: GridRound, path: number[], now = Date.now()) 
   const old = round.grid.flat();
   const word = wordOn(round.grid, path);
   const tiles = path.map(i => old[i]);
+  const color = round.rules === "colors" ? colorMove(old, path) : null;
   const charged = round.grid.map(row => row.map(t => tiles.includes(t)
-    ? { ...t, progress: Math.min(2, t.progress + 1) as Tile["progress"], isPower: false }
+    ? { ...t, progress: color ? t.progress : Math.min(2, t.progress + 1), isPower: false }
     : t));
   let grid = morphGrid(charged, tiles, rng);
   const powerRows = new Set(tiles.filter(t => t.isPower).map(t => t.row));
   for (const r of powerRows) grid = morphPowerRow(grid, r, rng);
   const flat = grid.flat();
-  const eligible = cells.filter(p => !path.includes(p) && flat[p].progress < 2);
-  const bonus: number[] = [];
-  while (eligible.length && bonus.length < Math.min(3, word.length - 4)) {
-    const [p] = eligible.splice(rng.nextInt(0, eligible.length), 1);
-    flat[p].progress++;
-    bonus.push(p);
+  const bonus: number[] = color?.bonus ?? [];
+  if (color) {
+    flat.forEach((t, i) => { t.progress = color.levels[i]; });
+  } else {
+    const eligible = cells.filter(p => !path.includes(p) && flat[p].progress < 2);
+    while (eligible.length && bonus.length < Math.min(3, word.length - 4)) {
+      const [p] = eligible.splice(rng.nextInt(0, eligible.length), 1);
+      flat[p].progress++;
+      bonus.push(p);
+    }
   }
   const moves = round.moves + 1;
-  const purpleCount = flat.filter(t => t.progress === 2).length;
-  const isWin = purpleCount === 25;
-  const isEnded = isWin || moves >= GRID_LIMIT;
+  const purpleCount = flat.filter(t => t.progress >= 2).length;
+  const isWin = color ? moves === COLOR_MOVES : purpleCount === 25;
+  const isEnded = isWin || moves >= gridLimit(round.rules);
   const played = new Set(round.submittedWords.map(w => w.word));
   played.add(word);
-  const route = isEnded ? [] : weave(grid, played, rng);
-  const ripple = flat.filter((t, p) => !path.includes(p) && t.char !== old[p].char &&
+  const route = isEnded ? [] : weave(grid, played, rng, round.rules);
+  const ripple = color ? 0 : flat.filter((t, p) => !path.includes(p) && t.char !== old[p].char &&
     tiles.some(s => Math.abs(t.row - s.row) + Math.abs(t.col - s.col) === 1)).length;
-  const points = calculateWordScore(word, tiles, ripple, powerRows.size > 0);
+  const points = color ? { power: color.power.length, total: color.total }
+    : calculateWordScore(word, tiles, ripple, powerRows.size > 0);
   const next: GridRound = {
     ...round, moves, grid, route, isEnded, isWin, purpleCount, morphCount: moves,
-    score: round.score + points.total, rngState: rng.getState(),
-    submittedWords: [...round.submittedWords, { word, timestamp: now, score: points.total, bonus: bonus.length }],
+    score: color?.score ?? round.score + points.total, layers: color?.layers, rngState: rng.getState(),
+    submittedWords: [...round.submittedWords, { word, timestamp: now, score: points.total, bonus: bonus.length,
+      layerPoints: color?.layerPoints, power: color?.power.length }],
     usedPowerTile: round.usedPowerTile || powerRows.size > 0,
     usedCorner: round.usedCorner || [0, 4, 20, 24].includes(path[0]),
     usedDiagonal: round.usedDiagonal || tiles.slice(1).every((t, i) => t.row !== tiles[i].row && t.col !== tiles[i].col),
-    reusedMaxTile: round.reusedMaxTile || tiles.some(t => t.progress === 2),
+    reusedMaxTile: color ? undefined : round.reusedMaxTile || tiles.some(t => t.progress === 2),
     stabilizationCount: flat.filter(t => t.stabilized).length,
   };
-  return { next, bonus, points, word, tiles };
+  return { next, bonus, points, word, tiles, color };
 }
