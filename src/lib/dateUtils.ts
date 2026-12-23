@@ -3,6 +3,18 @@
 
 const EASTERN_TZ = 'America/New_York';
 
+// Missing or reversed clocks cannot establish a speed record.
+export function elapsedMs(start?: number, finish?: number) {
+  if (!Number.isFinite(start) || !Number.isFinite(finish) || start < 0 || finish < start) return undefined;
+  return finish - start;
+}
+
+export function easternHour(time: number) {
+  return Number(new Date(time).toLocaleString("en-US", {
+    timeZone: EASTERN_TZ, hour: "2-digit", hourCycle: "h23",
+  }));
+}
+
 /**
  * Get today's date string in YYYY-MM-DD format (Eastern timezone)
  */

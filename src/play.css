@@ -225,7 +225,19 @@ svg { display: block; flex-shrink: 0; }
 .badge-info p, .prizes p, .badge-files p { margin-top: 3px; font-size: 13px; line-height: 1.35; color: var(--muted); }
 .badge-info small { margin-top: 6px; font-weight: 700; font-size: 12px; }
 .badge-info small svg, .save-status svg { width: 16px; height: 16px; }
-.badge-info progress { flex: 1; min-width: 0; width: 60px; height: 9px; accent-color: var(--deep); }
+.badge-info progress {
+  flex: 1; min-width: 0; width: 60px; height: 8px; appearance: none; border: 0;
+  background: var(--line); border-radius: 8px; overflow: hidden; accent-color: var(--deep);
+}
+.badge-info progress::-webkit-progress-bar { background: var(--line); }
+.badge-info progress::-webkit-progress-value { background: var(--deep); border-radius: 8px; }
+.badge-info progress::-moz-progress-bar { background: var(--deep); border-radius: 8px; }
+.archive ul { margin: 6px 0 0; padding: 0; }
+.archive li {
+  display: flex; align-items: center; text-align: left; border-top: 1px solid var(--line);
+  font-size: 13px; gap: 10px; padding: 7px 0;
+}
+.archive small { margin-left: auto; color: var(--muted); text-align: right; }
 .save-status { margin-top: 13px; justify-content: center; font-size: 13px; text-align: center; color: var(--muted); }
 .save-status.warning { font-weight: 700; color: var(--bad); }
 .result .save-status { margin: 0; }
@@ -371,6 +383,7 @@ svg { display: block; flex-shrink: 0; }
 .medal-track div:nth-child(3) svg { fill: #d4dbec; }
 .medal-track div:nth-child(4) svg { fill: #e99f6d; }
 .medal-track .passed { opacity: .55; filter: grayscale(1); }
+.medal-track .on-track { box-shadow: inset 0 0 0 2px var(--deep); }
 .medal-track .earned { background: #fff1be; color: var(--ink); }
 .key-info i {
   display: grid; position: relative; place-items: center; border: 1.5px solid var(--ink); color: var(--ink);
@@ -602,6 +615,9 @@ svg { display: block; flex-shrink: 0; }
 @keyframes pop { 50% { transform: translateY(-12px); } 100% { transform: translateY(-22px); opacity: 0; } }
 .trace { pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #ffae20; stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; }
 .grid-board .feedback { margin-top: 7px; }
+.grid-board .feedback:has(.move-badge) { line-height: 1.1; align-content: center; gap: 2px; }
+.move-badge { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text); font-weight: 760; }
+.move-badge svg { width: 14px; height: 14px; color: var(--ink); fill: var(--gold); }
 .grid-board .spelling { font-family: var(--heavy); font-weight: 760; font-size: 19px; line-height: 1.1; }
 .grid-legend { gap: 11px; }
 .grid-legend svg { width: 13px; color: var(--muted); }

@@ -36,12 +36,12 @@ describe("Achievement criteria", () => {
     stats.overall.won = 9;
     const list = badgeList("chain", { first_win: day }, stats, 1);
     expect(list[1]).toMatchObject({ id: "ten_wins", progress: { value: 9, target: 10 } });
-    expect(list).toHaveLength(47);
+    expect(list).toHaveLength(48);
   });
 
   it("can earn every active Chain badge, with no retired or unknown IDs", () => {
     const skilled = { ...base, wordLength: 5 as const, movesUsed: 4, unassisted: true, hardMode: true, wonBothToday: true,
-      bothHard: true, bothUnderPar: true, perfectSolves4L: 1, perfectSolves5L: 1, hourOfDay: 7, timeElapsedSeconds: 12,
+      bothHard: true, bothUnderPar: true, usedDoubleSwap: true, perfectSolves4L: 1, perfectSolves5L: 1, hourOfDay: 7, timeElapsedSeconds: 12,
       hardModeStreak: 7, totalUnderPar: 10, totalSpeedSolves: 5, clutchWins: 3, totalWins: 500,
       currentStreak: 100, uniqueWordsUsed: 100, wonOnSaturday: true, wonOnSunday: true };
     const clutch = { ...base, movesUsed: 10, hadWorseMove: true, usedPalindrome: true, hourOfDay: 23,
@@ -61,7 +61,7 @@ describe("Achievement criteria", () => {
       usedPowerTile: true, purpleCount: 25, currentStreak: 1, totalWins: 1, mutationCount: 6,
       usedCorner: true, usedDiagonal: true, reusedMaxTile: false };
     const slow = { ...game, moves: 19, wordsSubmitted: 19, timeMs: 180000, reusedMaxTile: true };
-    const colors = { ...game, rules: "colors" as const, moves: 15, wordsSubmitted: 15, layers: 4, score: 140, topLevel: 7, hintsUsed: 0 };
+    const colors = { ...game, rules: "colors" as const, moves: 15, wordsSubmitted: 15, layers: 4, score: 140, topLevel: 7, hintsUsed: 0, chargedWord: true };
     expect(new Set([game, slow, colors].flatMap(checkGridAchievements))).toEqual(new Set(Object.keys(catalogs.grid)));
     expect(checkGridAchievements(colors).some(id => classicBadges.includes(id))).toBe(false);
     expect(checkGridAchievements({ ...slow, won: false })).toContain("word_hunter");

@@ -1,9 +1,10 @@
 import { type AwardBook, type AwardGame, mergeBook, readBook, validDay } from "./awardStore";
-import { CHAIN_ACHIEVEMENTS, chainGoals, checkChainAchievements, milestoneAwards, saveChainAchievements, wordTraits } from "./chainAchievements";
-import { GRID_ACHIEVEMENTS, classicBadges, checkGridAchievements, saveGridAchievements } from "./gridAchievements";
-import { loadGameState, loadStats, type GameStats, type GameState } from "./storage";
-import { COLOR_MOVES, CLASSIC_MOVES } from "./grid/colors";
-import { loadGridGameState, loadGridStats, type GridGameState, type GridResult } from "./gridStorage";
+import { CHAIN_ACHIEVEMENTS, chainGoals, checkChainAchievements, milestoneAwards, saveChainAchievements, chainFinish, savedWin } from "./chainAchievements";
+import { GRID_ACHIEVEMENTS, classicBadges, gridTargets, checkGridAchievements, saveGridAchievements } from "./gridAchievements";
+import { loadGameState, loadStats, type GameStats } from "./storage";
+import { gridSnapshot } from "./grid/snapshot";
+import { COLOR_MOVES } from "./grid/colors";
+import { loadGridGameState, loadGridStats, type GridResult } from "./gridStorage";
 
 export const catalogs = { chain: CHAIN_ACHIEVEMENTS, grid: GRID_ACHIEVEMENTS };
 const retired = new Set(["position_specialist", "triple_threat", ...classicBadges]);
@@ -21,25 +22,77 @@ export function counters(stats: GameStats, currentStreak: number) {
   };
 }
 
-export function badgeList(game: AwardGame, book: AwardBook, stats: GameStats, streak: number) {
-  const totals = counters(stats, streak);
+export function earlierBadges(game: AwardGame, book: AwardBook) {
   return Object.values(catalogs[game])
-    .filter(b => !retired.has(b.id) || b.id in book)
-    .map(b => {
-      const earned = b.id in book;
-      const goal = game === "chain" && !earned ? chainGoals[b.id] : undefined;
-      const progress = goal && { value: Math.min(totals[goal[0]], goal[1]), target: goal[1], unit: goal[2] };
-      return { ...b, earned, day: book[b.id], progress, fraction: progress ? progress.value / progress.target : 0 };
-    })
-    .sort((a, b) => Number(b.earned) - Number(a.earned) ||
-      (b.day ?? "").localeCompare(a.day ?? "") || b.fraction - a.fraction);
+    .filter(b => retired.has(b.id) && b.id in book)
+    .map(b => ({ ...b, day: book[b.id] }));
 }
 
-function savedWin(state: GameState | null) {
-  return state?.completed === true && state.won === true && validDay(state.date) && state.moves.length > 0 &&
-    state.moves.every((m, i) => typeof m?.from === "string" && typeof m.to === "string" &&
-      m.from.length === state.wordLength && m.to.length === state.wordLength && (!i || m.from === state.moves[i - 1].to)) &&
-    (!state.goal || state.moves[state.moves.length - 1].to === state.goal);
+function meter(value: number, target: number, unit: string, today = false) {
+  return { value: Math.min(value, target), target, unit, today };
+}
+
+type Goals = Record<string, ReturnType<typeof meter> | string>;
+
+function gridProgress(day?: string): Goals {
+  const board = day ? gridSnapshot(loadGridGameState(day), day) : null;
+  const word = board?.longestWord ?? 0;
+  const goals: Goals = {
+    long_word_finder: meter(word, gridTargets.longWord, "letters", true),
+    monster_chain: meter(word, gridTargets.monster, "letters", true),
+  };
+  if (board?.rules === "classic") {
+    return { ...goals, first_grid_win: meter(board.purpleCount, 25, "max tiles", true) };
+  }
+  const levels = board?.levels ?? [];
+  const moves = meter(board?.moves ?? 0, COLOR_MOVES, "moves", true);
+  const score = board?.score ?? 0;
+  return {
+    ...goals,
+    first_grid_win: moves,
+    first_layer: meter(levels.filter(n => n >= 1).length, 25, "tiles", true),
+    three_layers: meter(levels.filter(n => n >= gridTargets.triple).length, 25, `tiles at level ${gridTargets.triple}+`, true),
+    full_spectrum: meter(board?.topLevel ?? 0, gridTargets.spectrum, "levels", true),
+    grid_century: meter(score, gridTargets.century, "points", true),
+    grid_platinum: score >= gridTargets.platinum ? moves : meter(score, gridTargets.platinum, "points", true),
+    grid_solo: board?.hintsUsed ? "Hint used today · Try tomorrow" : moves,
+  };
+}
+
+function chainProgress(day: string | undefined, stats: GameStats, streak: number): Goals {
+  const totals = counters(stats, streak);
+  const goals: Goals = {};
+  for (const [id, [field, target, unit]] of Object.entries(chainGoals)) {
+    goals[id] = meter(totals[field], target, unit);
+  }
+  const { wonOnSaturday, wonOnSunday } = stats.extended;
+  goals.weekend_warrior = meter(Number(!!wonOnSaturday) + Number(!!wonOnSunday), 2, "weekend days");
+  if (!day) return goals;
+  const completed = [loadGameState(4), loadGameState(5)].filter(s => s?.date === day && s.completed);
+  const wins = completed.filter(savedWin);
+  function pair(count: number) {
+    return count < completed.length ? "Try both lengths again tomorrow" : meter(count, 2, "lengths", true);
+  }
+  goals.both_lengths = pair(wins.length);
+  goals.hard_mode_both = pair(wins.filter(s => s.hard === true).length);
+  goals.double_perfect = pair(wins.filter(s => s.baseline > 0 && s.moves.length <= s.baseline).length);
+  goals.daily_sweep = pair(wins.filter(s => s.baseline > 0 && s.moves.length <= s.baseline + 1).length);
+  return goals;
+}
+
+export function badgeList(game: AwardGame, book: AwardBook, stats: GameStats, streak: number, day?: string) {
+  const goals = game === "chain" ? chainProgress(day, stats, streak) : gridProgress(day);
+  return Object.values(catalogs[game])
+    .filter(b => !retired.has(b.id))
+    .map(b => {
+      const earned = b.id in book;
+      const goal = earned ? undefined : goals[b.id];
+      const progress = typeof goal === "object" ? goal : undefined;
+      const note = typeof goal === "string" ? goal : undefined;
+      return { ...b, earned, day: book[b.id], progress, note, fraction: progress ? progress.value / progress.target : 0 };
+    })
+    .sort((a, b) => Number(b.earned) - Number(a.earned) ||
+      (b.day ?? "").localeCompare(a.day ?? "") || Number(!!a.note) - Number(!!b.note) || b.fraction - a.fraction);
 }
 
 // Repair only what previous daily results or lifetime counters prove. Practice
@@ -57,70 +110,47 @@ export function recoverAwards(day: string) {
   if (ext.wonOnSaturday && ext.wonOnSunday) chain.push("weekend_warrior");
   if (stats.overall.distribution[6] > 0) chain.push("lucky_seven");
   const four = loadGameState(4), five = loadGameState(5);
-  for (const state of [four, five]) {
+  for (const [state, other] of [[four, five], [five, four]]) {
     if (!savedWin(state)) continue;
     if (Array.isArray(state.awards)) saveChainAchievements(state.awards, state.date);
-    // Older saves omit the move limit, route history and sometimes the timer.
-    // Leave those criteria unearned unless an actual receipt confirms them.
-    const end = Date.parse(state.moves[state.moves.length - 1].timestamp);
-    const seconds = Number.isFinite(state.startTime) && end >= state.startTime ? (end - state.startTime) / 1000 : Infinity;
-    chain.push(...checkChainAchievements({
-      won: true, wordLength: state.wordLength === 4 ? 4 : 5, movesUsed: state.moves.length,
-      hardMode: state.hard === true, unassisted: state.hintsUsed === 0 && !state.revealsUsed,
-      totalWins: 1, currentStreak: 0, wonBothToday: false, timeElapsedSeconds: seconds,
-      minDistance: state.baseline > 0 ? state.baseline : -Infinity, maxMoves: Infinity,
-      ...wordTraits(state.moves),
-    }));
-  }
-  if (savedWin(four) && savedWin(five) && four.date === five.date) {
-    chain.push("both_lengths");
-    if (four.hard && five.hard) chain.push("hard_mode_both");
-    if (four.baseline && five.baseline) {
-      const extra = Math.max(four.moves.length - four.baseline, five.moves.length - five.baseline);
-      if (extra <= 1) chain.push("daily_sweep");
-      if (extra <= 0) chain.push("double_perfect");
-    }
+    const ids = checkChainAchievements({
+      totalWins: 1, currentStreak: 0, ...chainFinish(state, other),
+    });
+    saveChainAchievements(ids, state.date);
   }
   saveChainAchievements(chain);
 
   const g = loadGridStats();
   const grid: string[] = [];
-  function recoverGrid(info: Partial<GridResult & GridGameState>, won: boolean) {
-    const { moves, timeToCompleteMs: timeMs } = info;
-    const limit = info.rules === "colors" ? COLOR_MOVES : CLASSIC_MOVES;
-    if (!Number.isInteger(moves) || moves < 1 || moves > limit) return;
-    const words = Array.isArray(info.submittedWords) ? info.submittedWords : [];
-    const topLevel = Array.isArray(info.grid)
-      ? info.grid.flat().reduce((n, t) => Number.isInteger(t?.progress) ? Math.max(n, t.progress) : n, 0)
-      : info.topLevel;
-    grid.push(...checkGridAchievements({
-      rules: info.rules, score: info.score, hintsUsed: info.hintsUsed, layers: info.layers, topLevel,
-      won, moves, wordsSubmitted: moves, totalWins: Number(won), currentStreak: 0,
-      timeMs: Number.isFinite(timeMs) && timeMs >= 0 ? timeMs : Infinity,
-      longestWord: words.reduce((n, w) => typeof w?.word === "string" ? Math.max(n, w.word.length) : n, 0),
-      usedCorner: !!info.usedCorner, usedDiagonal: !!info.usedDiagonal, usedPowerTile: !!info.usedPowerTile,
-      reusedMaxTile: info.reusedMaxTile, purpleCount: info.purpleCount ?? 0, mutationCount: moves,
-    }));
+  function fromResult(info: Partial<GridResult>) {
+    if (info.rules === "colors" && info.moves !== COLOR_MOVES) return [];
+    return checkGridAchievements({
+      rules: info.rules, score: info.score, hintsUsed: info.hintsUsed, layers: info.layers,
+      topLevel: info.topLevel, won: true, moves: info.moves, wordsSubmitted: info.wordsUsed ?? info.moves,
+      timeMs: info.timeToCompleteMs, longestWord: info.longestWord ?? 0, chargedWord: info.chargedWord,
+      usedCorner: info.usedCorner === true, usedDiagonal: info.usedDiagonal === true, usedPowerTile: info.usedPowerTile === true,
+    });
   }
   if (g.colorRounds > 0) {
-    recoverGrid({
+    grid.push(...fromResult({
       rules: "colors", moves: COLOR_MOVES, score: g.bestColorScore, layers: g.bestColorLayers,
-    }, true);
+    }));
   }
   if (g.gamesCompleted > 0) grid.push("first_grid_win");
-  recoverGrid({ moves: g.bestMoves }, true);
-  if (g.longestWord?.length >= 7 || g.sevenPlusLetterWords) grid.push("long_word_finder");
-  if (g.longestWord?.length >= 9) grid.push("monster_chain");
+  grid.push(...fromResult({ moves: g.bestMoves }));
+  if (g.longestWord?.length >= gridTargets.longWord || g.sevenPlusLetterWords > 0) grid.push("long_word_finder");
+  if (g.longestWord?.length >= gridTargets.monster) grid.push("monster_chain");
   if (g.totalPowerUses > 0) grid.push("power_player");
-  if (Array.isArray(g.completedGames)) for (const win of g.completedGames) {
-    if (win) recoverGrid(win, true);
+  for (const win of g.completedGames) {
+    if (validDay(win.dateSeed)) saveGridAchievements(fromResult(win), win.dateSeed);
   }
   for (const date of new Set([day, g.lastPlayedDate, g.lastWinDate])) {
     if (!validDay(date)) continue;
     const board = loadGridGameState(date);
-    if (!board || board.dailySeed !== date) continue;
-    if (Array.isArray(board.awards)) saveGridAchievements(board.awards, date);
-    recoverGrid(board, board.isWin === true);
+    const facts = gridSnapshot(board, date);
+    if (!facts) continue;
+    const ids = checkGridAchievements(facts);
+    saveGridAchievements(ids, date);
   }
   saveGridAchievements(grid);
 }
@@ -128,7 +158,11 @@ export function recoverAwards(day: string) {
 // Portable badge-only backup. Deliberately exclude email addresses, settings,
 // game answers and scores. A restore can never reset a daily or extend a streak.
 export function badgeBackup() {
-  return JSON.stringify({ format: "morph-badges", version: 1, chain: collection("chain"), grid: collection("grid") }, null, 2);
+  function ordered(game: AwardGame) {
+    const book = collection(game);
+    return Object.fromEntries(Object.keys(book).sort().map(id => [id, book[id]]));
+  }
+  return JSON.stringify({ format: "morph-badges", version: 1, chain: ordered("chain"), grid: ordered("grid") }, null, 2);
 }
 
 export const backupLimit = 65536;

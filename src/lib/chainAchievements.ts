@@ -1,4 +1,6 @@
-import { credit, readBook } from "./awardStore";
+import { credit, readBook, validDay } from "./awardStore";
+import { elapsedMs, easternHour } from "./dateUtils";
+import type { GameState } from "./storage";
 // Achievement system for Morph Chain
 export interface Achievement {
   id: string;
@@ -13,23 +15,31 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   first_win: {
     id: 'first_win',
     title: 'First Victory',
-    description: 'Win your first Morph Chain puzzle',
+    description: 'Win the four-letter daily or five-letter bonus',
     icon: '🏆',
     flavorText: 'The journey begins!',
   },
   first_4l_win: {
     id: 'first_4l_win',
     title: 'Four Letter Start',
-    description: 'Win your first 4-letter puzzle',
+    description: 'Win the four-letter daily',
     icon: '4️⃣',
     flavorText: 'Mastering the basics!',
   },
   first_5l_win: {
     id: 'first_5l_win',
     title: 'Five Letter Start',
-    description: 'Win your first 5-letter puzzle',
+    description: 'Win the five-letter bonus',
     icon: '5️⃣',
     flavorText: 'Stepping up!',
+  },
+
+  double_swap: {
+    id: 'double_swap',
+    title: 'Two at Once',
+    description: 'Use a Double Swap in a winning five-letter bonus chain',
+    icon: '⚡',
+    flavorText: 'Two letters, one move!',
   },
 
   // === PERFORMANCE ACHIEVEMENTS ===
@@ -78,7 +88,7 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   no_detours: {
     id: 'no_detours',
     title: 'No Detours',
-    description: 'Win without making the remaining route longer',
+    description: 'Win with no step in your chain that made the route longer',
     icon: '🎯',
     flavorText: 'Straight to the point!',
   },
@@ -233,21 +243,21 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   morning_person: {
     id: 'morning_person',
     title: 'Morning Person',
-    description: 'Win a puzzle before 8 AM',
+    description: 'Win before 8 AM Eastern',
     icon: '🌅',
     flavorText: 'Early bird gets the word!',
   },
   night_owl: {
     id: 'night_owl',
     title: 'Night Owl',
-    description: 'Win a puzzle at or after 11 PM',
+    description: 'Win between 11 PM and midnight Eastern',
     icon: '🦉',
     flavorText: 'Burning the midnight oil!',
   },
   weekend_warrior: {
     id: 'weekend_warrior',
     title: 'Weekend Warrior',
-    description: 'Win puzzles on both Saturday and Sunday',
+    description: 'Win on a Saturday and a Sunday, even on different weekends',
     icon: '🎉',
     flavorText: 'Weekend dedication!',
   },
@@ -263,14 +273,14 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   hard_mode_streak_3: {
     id: 'hard_mode_streak_3',
     title: 'Hard Mode Streak',
-    description: 'Win 3 hard mode puzzles in a row',
+    description: 'Win 3 consecutive puzzles, all in Hard mode',
     icon: '💪',
     flavorText: 'Tough and consistent!',
   },
   hard_mode_streak_7: {
     id: 'hard_mode_streak_7',
     title: 'Hard Mode Master',
-    description: 'Win 7 hard mode puzzles in a row',
+    description: 'Win 7 consecutive puzzles, all in Hard mode',
     icon: '🏋️',
     flavorText: 'Week of intensity!',
   },
@@ -316,7 +326,7 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   recovery_expert: {
     id: 'recovery_expert',
     title: 'Recovery Expert',
-    description: 'Win after making the remaining route longer',
+    description: 'Win with a step in your chain that made the route longer',
     icon: '🔙',
     flavorText: 'Found your way back!',
   },
@@ -332,21 +342,21 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   explorer: {
     id: 'explorer',
     title: 'Explorer',
-    description: 'Use 20 different words in winning chains',
+    description: 'Play 20 different words across winning chains',
     icon: '🗺️',
     flavorText: 'Building vocabulary!',
   },
   word_collector: {
     id: 'word_collector',
     title: 'Word Collector',
-    description: 'Use 50 different words in winning chains',
+    description: 'Play 50 different words across winning chains',
     icon: '📚',
     flavorText: 'Quite the collection!',
   },
   lexicon_master: {
     id: 'lexicon_master',
     title: 'Lexicon Master',
-    description: 'Use 100 different words in winning chains',
+    description: 'Play 100 different words across winning chains',
     icon: '📖',
     flavorText: 'Walking dictionary!',
   },
@@ -355,7 +365,7 @@ export const CHAIN_ACHIEVEMENTS: Record<string, Achievement> = {
   palindrome_path: {
     id: 'palindrome_path',
     title: 'Palindrome Path',
-    description: 'Use a palindrome word in your solution',
+    description: 'Play a word that reads the same backward in a winning chain',
     icon: '🔁',
     flavorText: 'Same forwards and backwards!',
   },
@@ -401,6 +411,7 @@ export interface ChainAchievementContext {
   hourOfDay?: number;
   wonOnSaturday?: boolean;
   wonOnSunday?: boolean;
+  usedDoubleSwap?: boolean;
   usedPalindrome?: boolean;
   vowelsAdded?: number;
   consonantsAdded?: number;
@@ -443,11 +454,55 @@ export function milestoneAwards(counts: Counters) {
 }
 
 export function wordTraits(moves: { from: string; to: string }[]) {
-  const changes = moves.flatMap(m => [...m.to].filter((c, i) => c !== m.from[i]));
+  const steps = moves.map(m => [...m.to].filter((c, i) => c !== m.from[i]));
+  const changes = steps.flat();
   const vowelsAdded = changes.filter(c => "AEIOU".includes(c)).length;
   return {
+    usedDoubleSwap: steps.some((letters, i) => i >= 3 && letters.length === 2),
     usedPalindrome: moves.some(m => [...m.to].reverse().join("") === m.to),
     vowelsAdded, consonantsAdded: changes.length - vowelsAdded,
+  };
+}
+
+// The shelf, the final move and recovery all use the same daily evidence.
+// Validate the surviving path. Undoing a swap removes it from the solution.
+export function savedWin(state: GameState | null): state is GameState {
+  if (!state || state.completed !== true || state.won !== true || !validDay(state.date) ||
+      !state.moves.length || (state.maxMoves && state.moves.length > state.maxMoves)) return false;
+  const used = new Set([state.moves[0]?.from]);
+  let spent = false;
+  return state.moves.every((m, i) => {
+    if (typeof m?.from !== "string" || typeof m.to !== "string" || used.has(m.to) ||
+        m.from.length !== state.wordLength || m.to.length !== state.wordLength ||
+        (i && m.from !== state.moves[i - 1].to)) return false;
+    used.add(m.to);
+    const edits = [...m.to].filter((c, j) => c !== m.from[j]).length;
+    if (edits === 1) return true;
+    if (edits !== 2 || spent || i < 3 || state.wordLength !== 5) return false;
+    spent = true;
+    return true;
+  }) && (!state.goal || state.moves[state.moves.length - 1].to === state.goal);
+}
+
+export function chainFinish(state: GameState, other: GameState | null) {
+  const both = state.won && state.completed && savedWin(other) && other.date === state.date &&
+    other.wordLength !== state.wordLength;
+  const target = (s: GameState) => Number.isInteger(s.baseline) && s.baseline > 0 ? s.baseline : -Infinity;
+  const worst = both ? Math.max(state.moves.length - target(state), other.moves.length - target(other)) : Infinity;
+  const stamp = state.moves[state.moves.length - 1]?.timestamp;
+  const end = typeof stamp === "string" ? Date.parse(stamp) : NaN;
+  const duration = elapsedMs(state.startTime, end);
+  return {
+    wordLength: state.wordLength === 4 ? 4 as const : 5 as const,
+    won: state.won, movesUsed: state.moves.length, minDistance: target(state),
+    hardMode: state.hard === true, unassisted: state.hintsUsed === 0 && !state.revealsUsed,
+    maxMoves: Number.isInteger(state.maxMoves) && state.maxMoves > 0 ? state.maxMoves : Infinity,
+    hadWorseMove: state.hadWorseMove,
+    timeElapsedSeconds: duration === undefined ? Infinity : duration / 1000,
+    hourOfDay: duration === undefined ? undefined : easternHour(end),
+    wonBothToday: both, bothHard: both && state.hard === true && other.hard === true,
+    bothUnderPar: worst <= 1, perfectSolves4L: Number(worst <= 0), perfectSolves5L: Number(worst <= 0),
+    ...wordTraits(state.moves),
   };
 }
 
@@ -462,6 +517,7 @@ export const checkChainAchievements = (context: ChainAchievementContext): string
 
   if (context.wordLength === 5) {
     earned.push('first_5l_win');
+    if (context.usedDoubleSwap) earned.push('double_swap');
   }
 
   // === PERFORMANCE ===
@@ -487,44 +543,22 @@ export const checkChainAchievements = (context: ChainAchievementContext): string
     earned.push('close_call');
   }
 
-  // === SPEED ===
-  if (context.timeElapsedSeconds < 60) {
-    earned.push('speed_solver');
+  const seconds = context.timeElapsedSeconds;
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    if (seconds < 60) earned.push("speed_solver");
+    if (seconds < 30) earned.push("blitz_solver");
+    if (seconds < 15) earned.push("instant_win");
   }
 
-  if (context.timeElapsedSeconds < 30) {
-    earned.push('blitz_solver');
-  }
-
-  if (context.timeElapsedSeconds < 15) {
-    earned.push('instant_win');
-  }
-
-  // === DAILY CHALLENGES ===
   if (context.wonBothToday) {
-    earned.push('both_lengths');
+    earned.push("both_lengths");
+    if (context.bothUnderPar) earned.push("daily_sweep");
+    if (context.hardMode && context.bothHard) earned.push("hard_mode_both");
+    if (context.perfectSolves4L > 0 && context.perfectSolves5L > 0) earned.push("double_perfect");
   }
 
-  // Double perfect
-  if (context.perfectSolves4L && context.perfectSolves5L && 
-      context.perfectSolves4L > 0 && context.perfectSolves5L > 0) {
-    earned.push('double_perfect');
-  }
-
-  // Time of day achievements
-  if (context.hourOfDay !== undefined && context.hourOfDay < 8) {
-    earned.push('morning_person');
-  }
-
-  if (context.hourOfDay !== undefined && context.hourOfDay >= 23) {
-    earned.push('night_owl');
-  }
-
-  if (context.bothUnderPar) earned.push("daily_sweep");
-
-  if (context.bothHard) {
-    earned.push('hard_mode_both');
-  }
+  if (context.hourOfDay >= 0 && context.hourOfDay < 8) earned.push("morning_person");
+  if (context.hourOfDay === 23) earned.push("night_owl");
 
   // Weekend warrior — must have won on both Saturday AND Sunday
   if (context.wonOnSaturday && context.wonOnSunday) {

@@ -321,7 +321,7 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
       title={!won ? "Out of moves" : diamond ? "Diamond chain!" :
         practice ? "Chain complete!" : length === 4 ? "Daily complete!" : "Bonus complete!"}
       summary={(won ? "Solved in " + moves.length + (originalTarget ? " moves · Original target " : " moves · Best ") + baseline : "One route to " + goal) +
-        (practice ? " · Practice" : "")} share={share} awards={round.awards} fresh={fresh} close={() => { setResult(false); setFresh(false); }}>
+        (practice ? " · Practice" : "")} share={share} awards={practice ? [] : round.awards} fresh={fresh} close={() => { setResult(false); setFresh(false); }}>
       <b className="assistance">{assistance}</b>
       {comparison && <p className="replay-note">{comparison}</p>}
       <p className="example">{(won ? words : [puzzle.startWord, ...(routes[0] ?? [])]).join(" → ")}</p>

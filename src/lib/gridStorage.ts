@@ -1,4 +1,5 @@
-import { colorMedal, type GridRules } from "./grid/colors";
+import { gridSnapshot } from "./grid/snapshot";
+import { COLOR_MOVES, colorMedal, type GridRules } from "./grid/colors";
 import { localData } from "./localData";
 // Grid-specific storage for stats and leaderboard
 import type { Tile } from './grid/gridGenerator';
@@ -41,6 +42,11 @@ export interface GridResult {
   layers?: number;
   hintsUsed?: number;
   topLevel?: number;
+  longestWord?: number;
+  usedPowerTile?: boolean;
+  usedCorner?: boolean;
+  usedDiagonal?: boolean;
+  chargedWord?: boolean;
 }
 
 export interface GridStats {
@@ -316,7 +322,8 @@ export const recordGridWin = (payload: GridResult): void => {
     const stats = loadGridStats();
     const alias = loadGridAlias();
     
-    if (stats.lastWinDate === payload.dateSeed) return;
+    if (stats.lastWinDate === payload.dateSeed ||
+        (payload.rules === "colors" && (payload.moves !== COLOR_MOVES || payload.wordsUsed !== COLOR_MOVES))) return;
     stats.gamesCompleted += 1;
     const colors = payload.rules === "colors";
     // Keep personal bests in their original units. A 15-word score cannot
@@ -487,7 +494,12 @@ export const loadGridGameState = (dateSeed: string): GridGameState | null => {
   try {
     const saved = localData.getItem(`${GRID_GAME_STATE_KEY}_${dateSeed}`);
     if (saved) {
-      return JSON.parse(saved);
+      const state: GridGameState = JSON.parse(saved);
+      if (state?.rules !== "colors") return state;
+      // Give the game picker, cross-tab checks and replay the same result as the board.
+      const facts = gridSnapshot(state, dateSeed);
+      if (!facts) return null;
+      return { ...state, score: facts.score, layers: facts.layers, isEnded: facts.won, isWin: facts.won };
     }
   } catch (e) {
     console.error('Error loading Grid game state:', e);

@@ -57,5 +57,5 @@ export function mergeBook(game: AwardGame, catalog: Catalog, incoming: AwardBook
 }
 
 export function credit(game: AwardGame, catalog: Catalog, ids: string[], day: string | null) {
-  return mergeBook(game, catalog, Object.fromEntries(ids.map(id => [id, day])));
+  return mergeBook(game, catalog, Object.fromEntries(ids.filter(id => typeof id === "string").map(id => [id, day])));
 }

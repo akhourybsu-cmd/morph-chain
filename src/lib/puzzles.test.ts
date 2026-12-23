@@ -230,11 +230,13 @@ describe("Daily records", () => {
     expect(nextHint(p, s)).toBe("POWER");
     const assisted = advanceChain(p, askForHelp(p, s, false), "POWER")!;
     recordChain(p, assisted, false);
+    expect(getChainAchievements()).toContain("double_swap");
     expect(getChainAchievements()).toContain("perfect_solve");
     expect(getChainAchievements()).not.toContain("unassisted");
     localStorage.clear();
     const longer = advanceChain(p, advanceChain(p, s, "POSER")!, "POWER")!;
     recordChain(p, longer, false);
+    expect(getChainAchievements()).not.toContain("double_swap");
     expect(getChainAchievements()).toContain("unassisted");
     expect(getChainAchievements()).not.toContain("perfect_solve");
     expect(openChain(p, false, { ...longer, baseline: 5 }).baseline).toBe(5);

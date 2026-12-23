@@ -4,14 +4,14 @@ import { saveChainAchievements } from "@/lib/chainAchievements";
 import { saveGridAchievements } from "@/lib/gridAchievements";
 import { badgeBackup, importBadges } from "@/lib/collection";
 import { loadStats } from "@/lib/storage";
-import { BadgeShelf, RoundBadges, SaveStatus } from "./Badges";
+import { BadgeShelf, MoveBadges, RoundBadges, SaveStatus } from "./Badges";
 
 describe("Badge displays", () => {
   beforeEach(() => localStorage.clear());
 
   it("starts with the first win, a twelve-badge page and a clear save location", () => {
     const shelf = renderToStaticMarkup(<BadgeShelf game="chain" stats={loadStats()} streak={0} />);
-    expect(shelf).toContain("0 / 47");
+    expect(shelf).toContain("0 / 48");
     expect(shelf).toContain("First Victory, locked");
     expect(shelf).toContain("0 / 1 win");
     expect(shelf.match(/, locked/g)).toHaveLength(12);
@@ -26,12 +26,38 @@ describe("Badge displays", () => {
     importBadges(file);
     const chain = renderToStaticMarkup(<BadgeShelf game="chain" stats={loadStats()} streak={0} />);
     const grid = renderToStaticMarkup(<BadgeShelf game="grid" stats={loadStats()} streak={0} />);
-    expect(chain).toContain("2 / 47");
+    expect(chain).toContain("2 / 48");
     expect(chain).toContain("Diamond Chain, earned");
     expect(chain).toContain("Earned Dec 22, 2026");
-    expect(grid).toContain("1 / 14");
+    expect(grid).toContain("1 / 15");
     expect(grid).toContain("Corner Conqueror, earned");
     expect(grid).not.toContain("Dec 22");
+  });
+
+  it("keeps retired badges visible without changing either active total or advertising old rules", () => {
+    saveChainAchievements(["position_specialist", "triple_threat"], "2025-12-22");
+    saveGridAchievements(["word_hunter", "perfect_grid"]);
+    const file = badgeBackup();
+    localStorage.clear();
+    expect(importBadges(file)).toBe(4);
+    const chain = renderToStaticMarkup(<BadgeShelf game="chain" stats={loadStats()} streak={0} />);
+    const grid = renderToStaticMarkup(<BadgeShelf game="grid" stats={loadStats()} streak={0} />);
+    expect(chain).toContain("0 / 48");
+    expect(chain).toContain("Earlier achievements · 2");
+    expect(chain).toContain("Triple Threat");
+    expect(chain).toContain("Earned Dec 22, 2025");
+    expect(chain).not.toContain("including practice");
+    expect(grid).toContain("0 / 15");
+    expect(grid).toContain("Perfect Grid");
+    expect(grid).not.toContain("8 moves or fewer");
+    expect(grid).toContain("Today · 0 / 15 moves");
+    expect(grid).not.toContain("Perfect Grid, earned");
+  });
+
+  it("announces one move once, even when it earns multiple badges", () => {
+    expect(renderToStaticMarkup(<MoveBadges ids={[]} />)).toBe("");
+    expect(renderToStaticMarkup(<MoveBadges ids={["power_player", "supercharged"]} />))
+      .toContain("Unlocked Supercharged +1");
   });
 
   it("spotlights Diamond once, then identifies reopened receipts without announcing a new unlock", () => {

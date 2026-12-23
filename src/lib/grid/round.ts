@@ -4,9 +4,10 @@ import { morphGrid, morphPowerRow } from "./morphMechanics";
 import { calculateWordScore } from "./scoring";
 import { isValidWord } from "./dictionary";
 import type { GridGameState } from "../gridStorage";
-import { CLASSIC_MOVES, COLOR_MOVES, colorMove, colorProgress, type GridRules } from "./colors";
+import { COLOR_MOVES, colorMove, type GridRules } from "./colors";
+import { gridSnapshot, gridLimit } from "./snapshot";
 
-export const gridLimit = (rules: GridRules) => rules === "classic" ? CLASSIC_MOVES : COLOR_MOVES;
+export { gridLimit };
 export type GridRound = GridGameState & {
   rules: GridRules;
   route: number[];
@@ -114,24 +115,14 @@ export function openGrid(seed: string, saved?: GridGameState | null, now = Date.
   const rng = new SeededRandom(seed + "-morph");
   // A board that already spent a turn or hint keeps its original rules and
   // receipt. All new daily and practice boards use the color score.
-  const rules = saved?.rules ?? (saved?.moves || saved?.hintsUsed ? "classic" : freshRules);
-  const colors = rules === "colors";
-  if (saved?.dailySeed === seed && (colors || rules === "classic") &&
-      Array.isArray(saved.grid) && saved.grid.length === 5 &&
-      saved.grid.every((row, r) => Array.isArray(row) && row.length === 5 && row.every((t, c) =>
-        t?.row === r && t.col === c && /^[A-Z]$/.test(t.char) && Number.isInteger(t.progress) &&
-        t.progress >= 0 && t.progress <= (colors ? 2 * saved.moves : 2))) &&
-      Array.isArray(saved.submittedWords) && saved.submittedWords.every(w => typeof w?.word === "string") &&
-      saved.moves === saved.submittedWords.length && saved.moves <= gridLimit(rules)) {
+  const snapshot = gridSnapshot(saved, seed, freshRules);
+  if (snapshot) {
+    const { rules, purpleCount, layers, score, won: isWin } = snapshot;
     const grid = saved.grid.map(row => row.map(tile => ({ ...tile })));
     if (saved.rngState !== undefined) rng.restoreState(saved.rngState);
-    const levels = grid.flat().map(t => t.progress);
-    const purpleCount = levels.filter(level => level >= 2).length;
-    const { layers, score } = colorProgress(levels);
-    const isWin = colors ? saved.moves === COLOR_MOVES : purpleCount === 25;
     const round: GridRound = {
-      ...saved, rules, grid, selected: [], score: colors ? score : saved.score ?? 0, route: saved.route ?? [],
-      layers: colors ? layers : undefined, rngState: rng.getState(), hintsUsed: saved.hintsUsed ?? 0,
+      ...saved, rules, grid, selected: [], score, route: saved.route ?? [],
+      layers, rngState: rng.getState(), hintsUsed: saved.hintsUsed ?? 0,
       isWin, isEnded: isWin || saved.moves === gridLimit(rules), purpleCount,
     };
     if (!round.isEnded && (!Array.isArray(round.route) || round.route.length !== 5 || gridError(round, round.route))) {

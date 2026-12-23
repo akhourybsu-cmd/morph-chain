@@ -6,11 +6,13 @@ import {
   recordGridSubmit, recordGridWin, saveGridGameState,
 } from "./gridStorage";
 import {
-  checkChainAchievements, getChainAchievements, getNewChainAchievements, saveChainAchievements, wordTraits,
+  checkChainAchievements, getChainAchievements, getNewChainAchievements, saveChainAchievements, chainFinish,
 } from "./chainAchievements";
 import {
   checkGridAchievements, getGridAchievements, getNewGridAchievements, saveGridAchievements,
 } from "./gridAchievements";
+import { gridSnapshot } from "./grid/snapshot";
+import { validDay } from "./awardStore";
 import type { ChainRound } from "./chain/round";
 import type { ChainPuzzle } from "./gameLogic";
 import type { advanceGrid } from "./grid/round";
@@ -45,8 +47,8 @@ export function recordChain(p: ChainPuzzle, state: ChainRound, hadWorseMove: boo
   const ext = stats.extended;
   const moves = state.moves.length;
   const other = loadGameState(wordLength === 4 ? 5 : 4);
-  const both = !!(other?.date === date && other.won && state.won);
-  const seconds = Math.max(0, Math.floor((Date.now() - state.startTime) / 1000));
+  const final = { ...state, maxMoves: p.maxMoves, hadWorseMove };
+  const facts = chainFinish(final, other);
   const yesterday = getYesterday(date);
   for (const bucket of [all, length]) {
     bucket.played++;
@@ -66,7 +68,7 @@ export function recordChain(p: ChainPuzzle, state: ChainRound, hadWorseMove: boo
     stats.lastWinDate = date;
     ext.clutchWins += Number(moves === p.maxMoves);
     ext.totalUnderPar += Number(moves < state.baseline + 2);
-    ext.totalSpeedSolves += Number(seconds < 60);
+    ext.totalSpeedSolves += Number(facts.timeElapsedSeconds < 60);
     const day = new Date(date).getUTCDay();
     ext.wonOnSunday ||= day === 0;
     ext.wonOnSaturday ||= day === 6;
@@ -77,18 +79,12 @@ export function recordChain(p: ChainPuzzle, state: ChainRound, hadWorseMove: boo
   }
   stats.lastPlayedDate = date;
   all.hardModeStreak = ext.hardModeStreak = state.won && state.hard ? ext.hardModeStreak + 1 : 0;
-  const perfect = both && moves <= state.baseline && other.moves.length <= other.baseline;
   const earned = checkChainAchievements({
-    ...ext, wordLength, unassisted: !state.hintsUsed && !state.revealsUsed, movesUsed: moves, won: state.won, minDistance: state.baseline, maxMoves: p.maxMoves,
-    hardMode: state.hard, currentStreak: all.currentStreak, totalWins: all.won, wonBothToday: both,
-    bothHard: both && state.hard && other.hard, timeElapsedSeconds: seconds, hadWorseMove,
-    bothUnderPar: both && moves < state.baseline + 2 && other.moves.length < other.baseline + 2,
-    perfectSolves4L: Number(perfect), perfectSolves5L: Number(perfect),
-    uniqueWordsUsed: ext.uniqueWordsUsed.length, hourOfDay: new Date().getHours(),
-    ...wordTraits(state.moves),
+    ...ext, ...facts, currentStreak: all.currentStreak, totalWins: all.won,
+    uniqueWordsUsed: ext.uniqueWordsUsed.length,
   });
   const awards = getNewChainAchievements(earned, getChainAchievements());
-  const result = { ...state, awards };
+  const result = { ...final, awards };
   saveStats(stats);
   saveGameState(result);
   if (awards.length) saveChainAchievements(awards, date);
@@ -97,32 +93,29 @@ export function recordChain(p: ChainPuzzle, state: ChainRound, hadWorseMove: boo
 
 export function recordGrid(step: NonNullable<ReturnType<typeof advanceGrid>>) {
   const { next, word, tiles, bonus, points } = step;
-  const { dailySeed: dateSeed, moves, submittedWords } = next;
+  const { dailySeed: dateSeed, moves } = next;
+  if (!validDay(dateSeed)) return next;
+  const facts = gridSnapshot(next, dateSeed);
+  if (!facts || facts.won !== next.isWin) return next;
   const stored = loadGridGameState(dateSeed);
   if (stored?.isEnded || stored?.moves >= moves) return next;
   recordGridPlayStart(dateSeed);
   recordGridSubmit(word, points.power > 0, tiles.filter(t => t.stabilized).length);
   if (bonus.length) recordCascadeUpgrade(bonus.length);
-  const timeMs = Math.max(0, Date.now() - next.startTime);
-  const topLevel = Math.max(...next.grid.flat().map(t => t.progress));
+  const { timeMs, topLevel, usedCorner, usedDiagonal, usedPowerTile, chargedWord, longestWord } = facts;
   if (next.isEnded) {
-    if (next.rules === "colors") next.newBest = next.score > loadGridStats().bestColorScore;
+    if (next.rules === "colors") next.newBest = facts.score > loadGridStats().bestColorScore;
     const payload = {
       dateSeed, moves, wordsUsed: moves, timeToCompleteMs: timeMs,
-      rules: next.rules, hintsUsed: next.hintsUsed, layers: next.layers, topLevel,
+      rules: next.rules, hintsUsed: next.hintsUsed, layers: facts.layers, topLevel,
+      usedCorner, usedDiagonal, usedPowerTile, chargedWord, longestWord,
     };
-    if (next.isWin) recordGridWin({ ...payload, score: next.score });
+    if (next.isWin) recordGridWin({ ...payload, score: facts.score });
     else recordGridLoss({ ...payload, purpleCount: next.purpleCount });
   }
   // Word and tile feats count as soon as a daily move is accepted.
   // Carry this board's list forward so the end screen includes earlier feats.
-  const stats = loadGridStats();
-  const earned = checkGridAchievements({
-    ...next, topLevel, won: next.isWin, wordsSubmitted: moves, timeMs,
-    longestWord: Math.max(...submittedWords.map(w => w.word.length)),
-    currentStreak: stats.streakDays, totalWins: stats.gamesCompleted, mutationCount: moves,
-    usedPowerTile: !!next.usedPowerTile, usedCorner: !!next.usedCorner, usedDiagonal: !!next.usedDiagonal,
-  });
+  const earned = checkGridAchievements(facts);
   const fresh = getNewGridAchievements(earned, getGridAchievements());
   const prior = Array.isArray(stored?.awards) ? stored.awards : [];
   next.awards = [...new Set([...prior, ...fresh])];

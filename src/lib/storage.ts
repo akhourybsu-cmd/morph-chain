@@ -46,6 +46,8 @@ export interface GameSettings {
 
 export interface GameState {
   baseline?: number;
+  maxMoves?: number;
+  hadWorseMove?: boolean;
   startTime?: number;
   hintsUsed?: number;
   hintedAt?: string;

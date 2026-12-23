@@ -1,4 +1,5 @@
-import { medalScores, type GridRules } from "./grid/colors";
+import { CHARGED_WORD_LENGTH } from "./grid/snapshot";
+import { COLOR_MOVES, CLASSIC_MOVES, colorMedal, medalScores, shades, type GridRules } from "./grid/colors";
 import { localData } from "./localData";
 import { credit, readBook } from "./awardStore";
 // Achievement system for Morph Grid with tiered progression
@@ -98,37 +99,42 @@ export interface TieredAchievement {
 // Legacy badges remain visible to anyone who earned them.
 export const classicBadges = ["efficient_solver", "perfect_grid", "clutch_victory", "no_reuse_win", "minimalist", "word_hunter"];
 
+export const gridTargets = {
+  century: 100, platinum: medalScores.platinum, spectrum: shades.length, triple: 3,
+  longWord: 7, monster: 9, speedster: 180000, speedDemon: 90000, chargedWord: CHARGED_WORD_LENGTH,
+};
+
 // Flat achievements (one-time unlocks)
 export const GRID_ACHIEVEMENTS: Record<string, Achievement> = {
   first_grid_win: {
     id: 'first_grid_win',
     title: 'Grid Master',
-    description: 'Complete your first Morph Grid puzzle',
+    description: "Finish your first daily Grid",
     icon: '🎯',
     flavorText: 'Welcome to the grid!',
   },
   first_layer: {
-    id: "first_layer", title: "Full Palette", description: "Give every tile at least one color step",
+    id: "first_layer", title: "Full Palette", description: "Reach level 1 on all 25 tiles in one daily Grid",
     icon: "🎨", flavorText: "Every corner counts!",
   },
   three_layers: {
-    id: "three_layers", title: "Triple Layer", description: "Raise all 25 tiles to level 3 in one game",
+    id: "three_layers", title: "Triple Layer", description: `Reach level ${gridTargets.triple} on all 25 tiles in one daily Grid`,
     icon: "🌈", flavorText: "Three layers deep!",
   },
   full_spectrum: {
-    id: "full_spectrum", title: "Full Spectrum", description: "Take one tile through all six colors",
+    id: "full_spectrum", title: "Full Spectrum", description: `Reach level ${gridTargets.spectrum} on one tile in a daily Grid`,
     icon: "✨", flavorText: "Every shade!",
   },
   grid_century: {
-    id: "grid_century", title: "Color Century", description: "Reach 100 color points in one game",
+    id: "grid_century", title: "Color Century", description: `Score ${gridTargets.century} points in one daily Grid`,
     icon: "💯", flavorText: "Triple digits!",
   },
   grid_platinum: {
-    id: "grid_platinum", title: "Platinum Palette", description: "Earn a platinum medal with " + medalScores.platinum + "+ points",
+    id: "grid_platinum", title: "Platinum Palette", description: `Finish all ${COLOR_MOVES} moves with ${gridTargets.platinum}+ points`,
     icon: "💎", flavorText: "Brilliant work!",
   },
   grid_solo: {
-    id: "grid_solo", title: "Freehand", description: "Finish a daily color game without a hint",
+    id: "grid_solo", title: "Freehand", description: `Finish all ${COLOR_MOVES} moves without a hint`,
     icon: "💡", flavorText: "All yours!",
   },
   efficient_solver: {
@@ -141,7 +147,7 @@ export const GRID_ACHIEVEMENTS: Record<string, Achievement> = {
   speedster: {
     id: 'speedster',
     title: 'Speedster',
-    description: 'Complete a puzzle in under 3 minutes',
+    description: `Finish a daily Grid in under ${gridTargets.speedster / 60000} minutes`,
     icon: '⚡',
     flavorText: 'Lightning fast grid work!',
   },
@@ -155,16 +161,21 @@ export const GRID_ACHIEVEMENTS: Record<string, Achievement> = {
   long_word_finder: {
     id: 'long_word_finder',
     title: 'Long Word Finder',
-    description: 'Submit a 7+ letter word',
+    description: `Play a word with at least ${gridTargets.longWord} letters`,
     icon: '📏',
     flavorText: 'Size matters!',
   },
   power_player: {
     id: 'power_player',
     title: 'Power Player',
-    description: 'Use a power tile during a puzzle',
+    description: 'Play a word through a lightning tile',
     icon: '💥',
     flavorText: 'Harnessing the power!',
+  },
+  supercharged: {
+    id: "supercharged", title: "Supercharged",
+    description: `Use a lightning tile in a word of ${gridTargets.chargedWord}+ letters`,
+    icon: "⚡", flavorText: "Lightning and extra steps!",
   },
   corner_start: {
     id: 'corner_start',
@@ -197,7 +208,7 @@ export const GRID_ACHIEVEMENTS: Record<string, Achievement> = {
   monster_chain: {
     id: 'monster_chain',
     title: 'Monster Chain',
-    description: 'Submit a 9+ letter word',
+    description: `Play a word with at least ${gridTargets.monster} letters`,
     icon: '🐉',
     flavorText: 'Absolute unit of a word!',
   },
@@ -211,7 +222,7 @@ export const GRID_ACHIEVEMENTS: Record<string, Achievement> = {
   speed_demon: {
     id: 'speed_demon',
     title: 'Speed Demon',
-    description: 'Complete a puzzle in under 90 seconds',
+    description: `Finish a daily Grid in under ${gridTargets.speedDemon / 1000} seconds`,
     icon: '🏎️',
     flavorText: 'Blazing fast!',
   },
@@ -360,10 +371,11 @@ export interface GridAchievementContext {
   timeMs: number;
   longestWord: number;
   usedPowerTile: boolean;
-  purpleCount: number;
-  currentStreak: number;
-  totalWins: number;
-  mutationCount: number;
+  chargedWord?: boolean;
+  purpleCount?: number;
+  currentStreak?: number;
+  totalWins?: number;
+  mutationCount?: number;
   usedCorner: boolean;
   usedDiagonal: boolean;
   reusedMaxTile?: boolean;
@@ -372,24 +384,33 @@ export interface GridAchievementContext {
 export const checkGridAchievements = (context: GridAchievementContext): string[] => {
   const earned: string[] = [];
 
-  // Word and path achievements still count on a board that ran out of moves.
-  if (context.rules === "colors") {
-    if (context.layers >= 1) earned.push("first_layer");
-    if (context.layers >= 3) earned.push("three_layers");
-    if (context.topLevel >= 6) earned.push("full_spectrum");
-    if (context.score >= 100) earned.push("grid_century");
-    if (context.won && context.score >= medalScores.platinum) earned.push("grid_platinum");
-    if (context.won && context.hintsUsed === 0) earned.push("grid_solo");
-  } else if (context.wordsSubmitted >= 15) earned.push("word_hunter");
-  if (context.longestWord >= 7) earned.push('long_word_finder');
-  if (context.longestWord >= 9) earned.push('monster_chain');
-  if (context.usedPowerTile) earned.push('power_player');
-  if (context.usedCorner) earned.push('corner_start');
-  if (context.usedDiagonal) earned.push('diagonal_master');
-  if (!context.won) return earned;
+  const colors = context.rules === "colors";
+  if (!Number.isInteger(context.moves) || context.moves < 1 ||
+      context.moves > (colors ? COLOR_MOVES : CLASSIC_MOVES) ||
+      (context.rules != null && !colors && context.rules !== "classic") ||
+      context.wordsSubmitted !== context.moves) return earned;
 
-  if (context.totalWins >= 1) earned.push("first_grid_win");
-  if (context.rules !== "colors") {
+  // A word or tile feat is immediate. A medal, speed or no-hint badge
+  // requires the last move, even if the score already reached Platinum.
+  if (colors) {
+    if (context.layers >= 1) earned.push("first_layer");
+    if (context.layers >= gridTargets.triple) earned.push("three_layers");
+    if (context.topLevel >= gridTargets.spectrum) earned.push("full_spectrum");
+    if (context.score >= gridTargets.century) earned.push("grid_century");
+    if (context.chargedWord && context.usedPowerTile) earned.push("supercharged");
+  } else if (context.wordsSubmitted >= 15) earned.push("word_hunter");
+  if (context.longestWord >= gridTargets.longWord) earned.push("long_word_finder");
+  if (context.longestWord >= gridTargets.monster) earned.push("monster_chain");
+  if (context.usedPowerTile) earned.push("power_player");
+  if (context.usedCorner) earned.push("corner_start");
+  if (context.usedDiagonal) earned.push("diagonal_master");
+  if (!context.won || (colors && context.moves !== COLOR_MOVES)) return earned;
+
+  earned.push("first_grid_win");
+  if (colors) {
+    if (colorMedal(context.score) === "platinum") earned.push("grid_platinum");
+    if (context.hintsUsed === 0) earned.push("grid_solo");
+  } else {
     if (context.reusedMaxTile === false) earned.push("no_reuse_win");
     if (context.moves <= 10) earned.push("efficient_solver");
     if (context.moves <= 8) earned.push("perfect_grid");
@@ -397,14 +418,9 @@ export const checkGridAchievements = (context: GridAchievementContext): string[]
     if (context.wordsSubmitted <= 6) earned.push("minimalist");
   }
 
-  // Speedster - under 3 minutes
-  if (context.timeMs < 180000) {
-    earned.push('speedster');
-  }
-
-  // Speed Demon - under 90 seconds
-  if (context.timeMs < 90000) {
-    earned.push('speed_demon');
+  if (Number.isFinite(context.timeMs) && context.timeMs >= 0) {
+    if (context.timeMs < gridTargets.speedster) earned.push("speedster");
+    if (context.timeMs < gridTargets.speedDemon) earned.push("speed_demon");
   }
 
   return earned;

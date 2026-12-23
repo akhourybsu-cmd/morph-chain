@@ -1,19 +1,21 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import {
-  ALargeSmall, ArrowDownToLine, ArrowUpFromLine, Award, BookMarked, BookOpen, CalendarCheck,
+  ALargeSmall, ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, Award, BatteryCharging, BookMarked, BookOpen, CalendarCheck,
   CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Clover, Compass, CornerDownRight,
   Crown, Flame, Footprints, Gem, Goal, Grid2X2, Hourglass, Layers, Library, LightbulbOff, Link2, LockKeyhole,
   Medal, Moon, Mountain, Repeat2, Shield, Sparkles, Star, Sunrise, Swords, Target, Timer, Trophy, Undo2, Zap,
   type LucideIcon,
 } from "lucide-react";
-import { badgeBackup, badgeList, backupLimit, catalogs, collection, importBadges } from "@/lib/collection";
+import { badgeBackup, badgeList, backupLimit, catalogs, collection, earlierBadges, importBadges } from "@/lib/collection";
 import { chainGoals } from "@/lib/chainAchievements";
+import { gridTargets } from "@/lib/gridAchievements";
+import { COLOR_MOVES } from "@/lib/grid/colors";
 import { localData } from "@/lib/localData";
 import type { GameStats } from "@/lib/storage";
 import type { AwardGame } from "@/lib/awardStore";
 
 const symbols: Record<string, LucideIcon> = {
-  first_win: Trophy, first_4l_win: Link2, first_5l_win: Zap, par_buster: Star,
+  first_win: Trophy, first_4l_win: Link2, first_5l_win: Zap, double_swap: ArrowLeftRight, par_buster: Star,
   unassisted: LightbulbOff, perfect_solve: Gem, double_perfect: Crown, three_under_par: Sparkles,
   ten_under_par: Target, no_detours: Goal, comeback_kid: Undo2, close_call: Hourglass,
   speed_solver: Timer, blitz_solver: Zap, instant_win: Clock, consistent_speed: Footprints,
@@ -26,13 +28,19 @@ const symbols: Record<string, LucideIcon> = {
   first_layer: Layers, three_layers: Sparkles, full_spectrum: Star, grid_century: Trophy,
   grid_platinum: Gem, grid_solo: LightbulbOff,
   first_grid_win: Grid2X2, efficient_solver: Goal, speedster: Timer, word_hunter: Target, long_word_finder: BookOpen,
-  power_player: Zap, corner_start: CornerDownRight, diagonal_master: Sparkles, perfect_grid: Gem,
+  power_player: Zap, supercharged: BatteryCharging, corner_start: CornerDownRight, diagonal_master: Sparkles, perfect_grid: Gem,
   clutch_victory: Hourglass, monster_chain: BookMarked, no_reuse_win: Layers, speed_demon: Flame, minimalist: Crown,
+};
+
+const numbers: Record<string, number> = {
+  first_4l_win: 4, first_5l_win: 5, first_grid_win: COLOR_MOVES, three_layers: gridTargets.triple,
+  full_spectrum: gridTargets.spectrum, grid_century: gridTargets.century, grid_platinum: gridTargets.platinum,
+  long_word_finder: gridTargets.longWord, monster_chain: gridTargets.monster, supercharged: gridTargets.chargedWord,
 };
 
 function Emblem({ id, earned }: { id: string; earned: boolean }) {
   const Symbol = symbols[id] ?? Medal;
-  const number = chainGoals[id]?.[1] ?? (id === "first_4l_win" ? 4 : id === "first_5l_win" ? 5 : 0);
+  const number = chainGoals[id]?.[1] ?? numbers[id];
   return <span aria-hidden="true" className={"emblem" + (earned ? " collected" : "")}>
     <Symbol />
     {number > 1 && <span>{number}</span>}
@@ -47,23 +55,27 @@ function dateLabel(day: string | null) {
 }
 
 const perPage = 12;
-export function BadgeShelf({ game, stats, streak }: { game: AwardGame; stats: GameStats; streak: number }) {
+export function BadgeShelf({ game, stats, streak, day }: {
+  game: AwardGame; stats: GameStats; streak: number; day?: string;
+}) {
   const [selectedId, select] = useState("");
   const book = collection(game);
-  const badges = badgeList(game, book, stats, streak);
+  const badges = badgeList(game, book, stats, streak, day);
+  const earlier = earlierBadges(game, book);
   const earned = badges.filter(b => b.earned).length;
   const selected = badges.find(b => b.id === selectedId) ?? badges[0];
   const index = badges.indexOf(selected);
   const page = Math.floor(index / perPage);
   const pages = Math.ceil(badges.length / perPage);
   const entries = badges.slice(page * perPage, (page + 1) * perPage);
-  const next = badges.slice(index + 1).find(b => !b.earned) ?? badges.find(b => !b.earned);
+  const remaining = badges.filter(b => !b.earned && !b.note);
+  const next = badges.slice(index + 1).find(b => !b.earned && !b.note) ?? remaining[0];
   const { progress } = selected;
   return <section className="shelf" aria-label="Achievements">
     <h3 className="badge-head">Achievements <span>{earned} / {badges.length}</span></h3>
     <div className="shelf-meter"><i style={{ width: 100 * earned / badges.length + "%" }} /></div>
     <div className="shelf-tools">
-      {!next ? <b>Collection complete!</b> : next === selected ? <b>Final goal</b> :
+      {!next ? <b>{earned === badges.length ? "Collection complete!" : "New chance tomorrow"}</b> : next === selected ? <b>Final goal</b> :
         <button onClick={() => select(next.id)}><Target /> Next goal</button>}
       <div>
         <button aria-label="Previous badge page" disabled={page === 0}
@@ -84,8 +96,16 @@ export function BadgeShelf({ game, stats, streak }: { game: AwardGame; stats: Ga
       <p>{selected.description}</p>
       {selected.earned ? <small><Check /> {dateLabel(selected.day)}</small> :
         progress ? <small><progress value={progress.value} max={progress.target} aria-label={selected.title} />
-          {progress.value} / {progress.target} {progress.unit}</small> : <small><LockKeyhole /> Still to earn</small>}
+          {progress.today && "Today · "}{progress.value} / {progress.target} {progress.unit}</small> :
+          <small><LockKeyhole /> {selected.note ?? "Still to earn"}</small>}
     </div>
+    {earlier.length > 0 && <details className="badge-files archive">
+      <summary>Earlier achievements · {earlier.length} <ChevronDown /></summary>
+      <p>These badges were earned under earlier rules and are saved separately from the current total.</p>
+      <ul>{earlier.map(b => <li key={b.id}>
+        <Emblem id={b.id} earned /><b>{b.title}</b><small>{dateLabel(b.day)}</small>
+      </li>)}</ul>
+    </details>}
   </section>;
 }
 
@@ -128,8 +148,16 @@ export function BadgeFiles({ day, refresh }: { day: string; refresh: () => void 
   </details>;
 }
 
-const highlights = ["grid_platinum", "three_layers", "grid_solo", "grid_century", "double_perfect", "hard_mode_perfect", "perfect_grid", "perfect_solve", "unassisted",
+const highlights = ["grid_platinum", "three_layers", "grid_solo", "grid_century", "supercharged",
+  "double_perfect", "hard_mode_perfect", "perfect_grid", "perfect_solve", "double_swap", "unassisted",
   "hard_mode_both", "week_warrior", "both_lengths", "monster_chain", "clutch_victory", "first_grid_win", "first_win"];
+
+export function MoveBadges({ ids }: { ids: string[] }) {
+  const lead = highlights.find(id => ids.includes(id)) ?? ids[0];
+  if (!catalogs.grid[lead]) return null;
+  return <small className="move-badge"><Award /> Unlocked {catalogs.grid[lead].title}
+    {ids.length > 1 && " +" + (ids.length - 1)}</small>;
+}
 
 export function RoundBadges({ game, awards, fresh }: { game: AwardGame; awards?: string[]; fresh: boolean }) {
   const catalog = catalogs[game];

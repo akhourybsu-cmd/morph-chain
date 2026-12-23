@@ -81,8 +81,8 @@ export function Rules({ game, close, classic = false }: { game: Game; close: () 
         <h3>Ask for a nudge</h3>
         <p>Each daily puzzle gives you three nudges. A nudge highlights which tiles to change. Tap Reveal to see the word for that same nudge. Undo won’t refund a nudge.</p>
         <h3>Go for Diamond</h3>
-        <p>Match the best route for your mode to earn a Diamond. It includes any Double Swap you can earn. Win without a nudge for an Unassisted solve. You can earn both in one game. Win either length to keep your Chain streak.</p>
-        <p>Choose Hard mode before your first move. Each move must shorten the distance to the goal measured in single-letter changes, even when using a Double Swap.</p>
+        <p>Match the best route for your mode to earn a Diamond. It includes any Double Swap you can earn. Win without a nudge for an Unassisted solve. You can earn both in one game. Win either length to keep your Chain streak. Each day counts once.</p>
+        <p>Choose Hard mode before your first move. Each move must shorten the distance to the goal measured in single-letter changes, even when using a Double Swap. A loss or a regular win ends a Hard mode streak.</p>
       </> : !classic ? <>
         <div className="example color-example"><ColorScale /></div>
         <h3>{COLOR_MOVES} moves to score as high as you can</h3>
@@ -93,7 +93,7 @@ export function Rules({ game, close, classic = false }: { game: Game; close: () 
         <p>Get all 25 tiles to level 1 for a bonus. Do it again at level 2, then 3 and beyond. Tiles already ahead count toward future layers.</p>
         <p>Words of 5, 6 or 7+ letters raise 1, 2 or 3 extra tiles outside your path, starting with the lowest levels. Each lightning tile advances twice and shuffles its row.</p>
         <h3>Beat your best</h3>
-        <p>Finish all {COLOR_MOVES} moves to keep your daily streak. Earn bronze at {medalScores.bronze}, silver at {medalScores.silver}, gold at {medalScores.gold} or platinum at {medalScores.platinum}. You get three free hints. Repeat shows the same hint again.</p>
+        <p>Finish all {COLOR_MOVES} moves to keep your streak and bank your highest medal. Earn bronze at {medalScores.bronze}, silver at {medalScores.silver}, gold at {medalScores.gold} or platinum at {medalScores.platinum}. You get three hints. Repeat shows the same hint again. Finish without hints for Freehand.</p>
       </> : <>
         <div className="example tier-key"><i>1</i> Fresh <ArrowRight /><i>2</i> Charged <ArrowRight /><i>3</i> Max</div>
         <h3>Classic Grid · Max all 25 tiles in 20 moves</h3>
@@ -105,7 +105,7 @@ export function Rules({ game, close, classic = false }: { game: Game; close: () 
         <p>Win in 8 moves for platinum, 12 for gold, 15 for silver or 20 for bronze. Three daily hints reveal useful paths. Submit only when you’re ready.</p>
         <p>Four through seven letters earn 20, 40, 65 or 95 points, then 15 per extra letter. Each J, Q, X, Z, K or V adds 10% of base points. Each changed side neighbor adds one.</p>
       </>}
-      <p className="muted">Both games use the TWL06 word list. Practice gives unlimited hints and leaves daily badges, results and streaks untouched. New puzzles arrive at midnight Eastern.</p>
+      <p className="muted">Daily puzzles and the Chain bonus earn badges. Both games use the TWL06 word list. Practice gives unlimited hints and leaves daily badges, results and streaks untouched. New puzzles arrive at midnight Eastern.</p>
       <button className="primary" onClick={close}>Got it <Check /></button>
     </div>
   </Modal>;
@@ -138,14 +138,14 @@ export function Stats({ day, close }: { day: string; close: () => void }) {
       ? "Daily wins " + c.byLength[4].won + " · Bonus wins " + c.byLength[5].won
       : "Words played " + g.totalWordsAllGames + " · Best layers " + g.bestColorLayers}</p>
     {!chain && <>
-      <h3 className="badge-head">Medals <span>Color best · {g.bestColorScore || "—"}</span></h3>
+      <h3 className="badge-head">Lifetime medals <span>Color best · {g.bestColorScore || "—"}</span></h3>
       <div className="medal-track">
         {(["platinum", "gold", "silver", "bronze"] as const).map(key =>
           <div key={key}><Medal />{MEDAL_CONFIGS[key].label}<b>{g.medals[key]}</b></div>)}
       </div>
       {!!g.bestMoves && <p className="muted breakdown">Classic best · {g.bestMoves} moves · {g.bestScore} pts</p>}
     </>}
-    <BadgeShelf key={game} game={game} stats={c} streak={streak} />
+    <BadgeShelf key={game} game={game} stats={c} streak={streak} day={day} />
     <SaveStatus />
     <BadgeFiles day={day} refresh={() => setVersion(v => v + 1)} />
   </Modal>;
@@ -185,7 +185,7 @@ export function NextDaily({ day, current, won }: { day: string; current: 4 | 5 |
   return <>
     {next === -1 && <Link to="/" className="daily-finish">
       {results.map((solved, i) => <Star key={i} fill={solved ? "currentColor" : "none"} />)}
-      {results.every(Boolean) ? "Daily sweep!" : "Today’s puzzles complete"}
+      {results.every(Boolean) ? "Daily duo!" : "Today’s puzzles complete"}
     </Link>}
     {next >= 0 && <Link className="primary" to={next === 0 ? "/chain" : "/grid"}>
       {next === 0 ? "Play the 4-letter daily" : "Play Morph Grid"} <ArrowRight />

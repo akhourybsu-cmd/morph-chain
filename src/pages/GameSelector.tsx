@@ -62,7 +62,7 @@ export default function GameSelector({ day, number, help }: PlayProps) {
     </section>
     <div className="daily-bar">
       <div className="daily-stars"><Trophy className="cup" />
-        <b>{count === 2 ? "Daily sweep!" : "Daily progress"}</b>
+        <b>{count === 2 ? "Daily duo!" : "Daily progress"}</b>
         <div className="stars">
           {stars.map((won, i) => <Link key={i} to={["/chain", "/grid"][i]}
             aria-label={["4-letter Chain", "Grid"][i] + (won ? " finished" : " unfinished")}

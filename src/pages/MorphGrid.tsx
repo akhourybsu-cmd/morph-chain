@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowRight, Check, ChevronRight, Eraser, Lightbulb, List, Medal, RotateCcw, Sparkles, Zap } from "lucide-react";
 import { Modal, NextDaily, Result, RoundTitle, Rules, type PlayProps } from "@/components/play/Club";
+import { MoveBadges } from "@/components/play/Badges";
 import { ColorScale } from "@/components/play/ColorScale";
 import { colorMedal, colorMove, colorProgress, LAYER_BONUS, medalOrder, medalScores, shade } from "@/lib/grid/colors";
 import { loadDictionary, isDictionaryLoaded } from "@/lib/grid/dictionary";
@@ -69,6 +70,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
   });
   const [result, setResult] = useState(round.isEnded);
   const [fresh, setFresh] = useState(false);
+  const [unlocked, setUnlocked] = useState<string[]>([]);
   const [showWords, setShowWords] = useState(false);
   useEffect(() => {
     if (practice) saveLocal(key, round);
@@ -87,7 +89,8 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
   const hinted = round.hintedAt === moves;
   const { layers, filled } = colorProgress(tiles.map(t => t.progress));
   const preview = colors && path.length >= 4 && !gridError(round, path) ? colorMove(tiles, path) : null;
-  const medal = MEDAL_CONFIGS[colors ? colorMedal(score) : getMedalForMoves(moves, isWin)].label;
+  const medalType = colors ? colorMedal(score) : getMedalForMoves(moves, isWin);
+  const medal = MEDAL_CONFIGS[medalType].label;
   const target = medalOrder.find(name => medalScores[name] > score);
   const cascade = Math.min(3, word.length - 4, tiles.filter((t, p) => !path.includes(p) && t.progress < 2).length);
   const status = colors
@@ -107,6 +110,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
   ].join("\n");
 
   function resetSelection() {
+    setUnlocked([]);
     setError("");
     setPath([]);
     pointer.current = null;
@@ -115,6 +119,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
   function select(p: number, dragging: boolean) {
     if (isEnded) return;
     setError("");
+    if (unlocked.length) setUnlocked([]);
     const previous = path.indexOf(p);
     if (previous >= 0) {
       if (dragging && previous !== path.length - 2) return;
@@ -182,7 +187,9 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
     const next = step.next;
     if (practice) setRound(next);
     else {
-      setRound(recordGrid(step));
+      const saved = recordGrid(step);
+      setRound(saved);
+      if (!saved.isEnded) setUnlocked((saved.awards ?? []).filter(id => !round.awards?.includes(id)));
       if (next.newBest) setPersonalBest(next.score);
       if (next.isEnded) {
         void import("@/integrations/supabase/gridSession").then(m => m.upsertGridSession({
@@ -215,7 +222,8 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
 
   const details = <>
     {colors && <div className="color-target">
-      <Medal /><b>{target ? (medalScores[target] - score) + " to " + MEDAL_CONFIGS[target].label : "Platinum reached!"}</b>
+      <Medal /><b>{isEnded ? medal + (practice ? " · Practice" : " earned") :
+        target ? (medalScores[target] - score) + " to " + MEDAL_CONFIGS[target].label : "Finish for Platinum!"}</b>
       <span>{replay ? "Daily " + dailyScore : personalBest ? "Best " + personalBest : limit + " moves"}</span>
     </div>}
     <div className="log">
@@ -232,7 +240,8 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
     </div>
     {colors ? <>
       <div className="medal-track color-medals" aria-label="Score targets">
-        {medalOrder.map(name => <div key={name} className={score >= medalScores[name] ? "earned" : ""}>
+        {medalOrder.map(name => <div key={name} aria-current={medalType === name ? "step" : undefined}
+          className={medalType === name ? (isEnded ? "earned" : "on-track") : score >= medalScores[name] ? "passed" : ""}>
           <Medal />{MEDAL_CONFIGS[name].label}<b>{medalScores[name]}</b>
         </div>)}
       </div>
@@ -305,7 +314,8 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
           </div>
         </div>
         <div className={"feedback " + (error ? "warning shake" : path.length ? "spelling" : "")} role="status">
-          {error || status}
+          <span>{error || status}</span>
+          {!!unlocked.length && <MoveBadges ids={unlocked} />}
         </div>
         {isEnded ? <button className="primary" onClick={() => setResult(true)}>View results <ChevronRight /></button> :
           <div className="actions">
@@ -340,7 +350,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
     {result && <Result game="grid" won={isWin} title={isWin ? medal + " grid!" : "Out of moves"}
       summary={(colors ? score + " points · " + layerText : purpleCount + "/25 tiles maxed · " + moves + " moves · " + score + " points") +
         (practice ? " · Practice" : "")}
-      share={share} awards={round.awards} fresh={fresh} close={() => { setResult(false); setFresh(false); }}>
+      share={share} awards={practice ? [] : round.awards} fresh={fresh} close={() => { setResult(false); setFresh(false); }}>
       {colors && <div className="color-recap" aria-label="Score breakdown">
         <b>{score - layers * LAYER_BONUS} color steps</b> + <b>{layers * LAYER_BONUS} layer points</b>
       </div>}
