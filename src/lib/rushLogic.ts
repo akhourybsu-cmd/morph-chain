@@ -1,7 +1,7 @@
 // Morph Rush Game Logic
 import { VALID_WORDS_4, VALID_WORDS_5 } from "./gameLogic";
-import { toZonedTime, formatInTimeZone } from "date-fns-tz";
-import { startOfDay, differenceInDays } from "date-fns";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { differenceInCalendarDays } from "date-fns";
 
 export interface RushWord {
   word: string;
@@ -155,13 +155,13 @@ export const getRushDailyPuzzle = (): {
   startWord: string;
 } => {
   const timezone = "America/New_York";
-  const nowNY = toZonedTime(new Date(), timezone);
-  const todayNY = startOfDay(nowNY);
-  const today = formatInTimeZone(nowNY, timezone, "yyyy-MM-dd");
-  
-  // Launch date: October 6, 2025 (NY time) is Puzzle #1
-  const launchDateNY = startOfDay(toZonedTime(new Date('2025-10-06T00:00:00'), timezone));
-  const daysSinceStart = differenceInDays(todayNY, launchDateNY);
+  const today = formatInTimeZone(new Date(), timezone, "yyyy-MM-dd");
+
+  // Compare calendar dates in UTC so the device's time zone cannot shift launch day.
+  const daysSinceStart = differenceInCalendarDays(
+    new Date(`${today}T00:00:00Z`),
+    new Date("2025-10-06T00:00:00Z")
+  );
   const puzzleNumber = daysSinceStart + 1;
   
   // Curated start words with good connectivity
@@ -200,7 +200,8 @@ morphchaingame.com`;
   }
   
   const timezone = "America/New_York";
-  const formattedDate = formatInTimeZone(new Date(`${date}T12:00:00`), timezone, 'MMMM d, yyyy');
+  const puzzleDate = fromZonedTime(`${date}T12:00:00`, timezone);
+  const formattedDate = formatInTimeZone(puzzleDate, timezone, 'MMMM d, yyyy');
   
   return `Morph Rush #${puzzleNumber} - ${formattedDate}
 🏆 ${score.toLocaleString()} points | ${wordsCount} words

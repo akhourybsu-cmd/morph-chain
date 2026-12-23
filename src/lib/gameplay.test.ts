@@ -6,6 +6,7 @@ import {
 } from './gameLogic';
 import {
   calculateEndBonuses,
+  generateRushShareText,
   getRushDailyPuzzle,
 } from './rushLogic';
 import {
@@ -46,6 +47,10 @@ describe('Morph Rush', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2025-10-06T12:00:00Z'));
     expect(getRushDailyPuzzle()).toMatchObject({ puzzleNumber: 1, startWord: 'CARE' });
+  });
+
+  it('keeps the puzzle calendar date stable in different device time zones', () => {
+    expect(generateRushShareText(1, '2025-10-06', 100, 1, 1, 'daily')).toContain('October 6, 2025');
   });
 
   it('awards a clean-run bonus only after at least five valid words', () => {
