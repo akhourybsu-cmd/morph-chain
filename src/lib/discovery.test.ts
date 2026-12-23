@@ -8,7 +8,7 @@ import { puzzleForDay } from "./gameLogic";
 import { emptyProgress } from "./player/progress";
 
 const today = "2026-12-23";
-const query = (url: string) => new URL(url, "https://www.morphchaingame.com").searchParams;
+const query = (url: string) => new URL(url, "https://morphchaingame.com").searchParams;
 beforeEach(() => {
   setPlayerScope("");
   localStorage.clear();
@@ -76,7 +76,7 @@ describe("Puzzle invitations", () => {
 describe("Discovery", () => {
   it("sets distinct titles, absolute artwork, base URLs and private exclusions", () => {
     expect(new Set(Object.keys(pages).map((path) => metadata(path).title)).size).toBe(Object.keys(pages).length);
-    expect(metadata("/grid").tags["og:image"]).toBe("https://www.morphchaingame.com/preview-grid.png");
+    expect(metadata("/grid").tags["og:image"]).toBe("https://morphchaingame.com/preview-grid.png");
     expect(metadata("/chain").url).toBe(shareUrl("chain"));
     for (const path of ["/friends", "/week", "/unknown"]) expect(metadata(path).tags.robots).toContain("noindex");
   });

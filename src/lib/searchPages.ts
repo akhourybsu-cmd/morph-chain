@@ -1,4 +1,4 @@
-export const origin = "https://www.morphchaingame.com";
+export const origin = "https://morphchaingame.com";
 type Page = { title: string; summary: string; heading: string; art?: string; private?: boolean };
 export const pages: Record<string, Page> = {
   "/": {
