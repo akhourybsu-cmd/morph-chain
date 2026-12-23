@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { compareScore, datedPath, edition, parseRound, shareUrl, type Board } from "./links";
 import { metadata, pages } from "./searchPages";
-import { keepResult, lastWeek, recentResults, sourceOf } from "./engagement";
+import { keepResult, lastWeek, recentResults, sourceOf, syncedResults } from "./engagement";
 import { setPlayerScope } from "./localData";
 import { openChain, advanceChain, nextHint } from "./chain/round";
 import { puzzleForDay } from "./gameLogic";
+import { emptyProgress } from "./player/progress";
 
 const today = "2026-12-23";
 const query = (url: string) => new URL(url, "https://www.morphchaingame.com").searchParams;
@@ -70,6 +71,23 @@ describe("Discovery", () => {
     expect(metadata("/grid").tags["og:image"]).toBe("https://www.morphchaingame.com/preview-grid.png");
     expect(metadata("/chain").url).toBe(shareUrl("chain"));
     for (const path of ["/friends", "/week", "/unknown"]) expect(metadata(path).tags.robots).toContain("noindex");
+  });
+  it("includes a guest finish copied at sign-up in synced recaps", () => {
+    const p = puzzleForDay(4, today);
+    let r = openChain(p, false);
+    while (!r.completed) r = advanceChain(p, r, nextHint(p, r));
+    const initial = emptyProgress(today);
+    initial.four = r;
+    expect(syncedResults([{ slot: "initial", data: { initial, at: 1 } }])).toMatchObject([
+      { day: today, board: "4", score: 3, won: true },
+    ]);
+  });
+  it("separates directory and short social links without storing referral paths", () => {
+    for (const site of ["dledex", "dailyguessinggames", "krillionverse", "dlehunt"]) {
+      expect(sourceOf("", "https://www." + site + ".com/list?ref=example")).toBe(site);
+    }
+    expect(sourceOf("", "https://t.co/abcdef")).toBe("x");
+    expect(sourceOf("", "https://dledex.example.com/private")).toBe("other");
   });
   it("limits source labels to fixed channels", () => {
     expect(sourceOf("?src=an-email-or-invite", "")).toBe("direct");

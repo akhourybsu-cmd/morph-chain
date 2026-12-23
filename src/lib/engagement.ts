@@ -2,6 +2,7 @@ import { client } from "./player/account";
 import { getEasternDateString, getYesterday } from "./dateUtils";
 import { localData } from "./localData";
 import type { Board } from "./links";
+import type { Entry } from "./player/progress";
 import type { GameState } from "./storage";
 import type { GridGameState } from "./gridStorage";
 
@@ -25,6 +26,12 @@ const sources = [
   "x",
   "pinterest",
   "google",
+  "bing",
+  "duckduckgo",
+  "dledex",
+  "dailyguessinggames",
+  "dlehunt",
+  "krillionverse",
   "other",
   "direct",
 ];
@@ -34,8 +41,14 @@ export function sourceOf(query: string, referrer: string) {
   if (sources.includes(tag)) return tag;
   try {
     const host = new URL(referrer).hostname;
-    const source = host.split(".").find((s) => sources.includes(s));
-    return source ?? "other";
+    if (["t.co", "twitter.com"].includes(host)) return "x";
+    if (host === "youtu.be") return "youtube";
+    if (host === "pin.it") return "pinterest";
+    if (host === "threads.net" || host.endsWith(".threads.net")) return "threads";
+    if (host === "reddit.com" || host.endsWith(".reddit.com")) return "reddit";
+    if (host === "morphchaingame.com" || host === "www.morphchaingame.com") return "direct";
+    const source = host.split(".").slice(-2, -1)[0];
+    return sources.includes(source) ? source : "other";
   } catch {
     return "direct";
   }
@@ -95,6 +108,14 @@ export function summaryOf(round: GameState | GridGameState): Summary | null {
         hard: round.hard,
       }
     : null;
+}
+// A guest who signs up after finishing a puzzle has a one-time import.
+// A subsequent dated save has priority if that game was still in progress.
+export function syncedResults(rows: { slot: string; data: Entry }[]): Summary[] {
+  const initial = rows.find((r) => r.slot === "initial")?.data?.initial;
+  const imported = [initial?.four, initial?.five, initial?.board].filter(Boolean).map(summaryOf).filter(Boolean);
+  const daily = rows.flatMap(({ data }) => (data?.board ? [summaryOf(data.board)] : [])).filter(Boolean);
+  return [...imported, ...daily];
 }
 const historyKey = "morph.week";
 export function lastWeek(day: string) {

@@ -7,7 +7,7 @@ import { Duo, Milestone } from "@/components/play/Sharing";
 import { edition, datedPath, publicSite, launch, dayLabel, type Board } from "@/lib/links";
 import { validDay } from "@/lib/awardStore";
 import { getYesterday } from "@/lib/dateUtils";
-import { recentResults, lastWeek, summaryOf, type Summary } from "@/lib/engagement";
+import { recentResults, lastWeek, summaryOf, syncedResults, type Summary } from "@/lib/engagement";
 import { loadGridGameState } from "@/lib/gridStorage";
 import { loadGameState } from "@/lib/storage";
 import { client, currentAccount } from "@/lib/player/account";
@@ -173,15 +173,11 @@ function Week({ day }: { day: string }) {
       .from("morph_player_progress")
       .select("slot,data")
       .eq("user_id", id)
-      .in(
-        "slot",
-        lastWeek(day).flatMap((d) => ["4", "5", "grid"].map((b) => d + ":" + b)),
-      )
+      .in("slot", ["initial", ...lastWeek(day).flatMap((d) => ["4", "5", "grid"].map((b) => d + ":" + b))])
       .then(({ data, error }) => {
         if (!live) return;
         setNote(error ? "Showing results saved on this device." : "");
-        if (data)
-          setRemote(data.flatMap((r) => (r.data?.board ? [summaryOf(r.data.board)] : [])).filter(Boolean));
+        if (data) setRemote(syncedResults(data));
       });
     return () => {
       live = false;
