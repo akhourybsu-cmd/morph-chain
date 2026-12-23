@@ -29,6 +29,7 @@ export type Database = {
           won: boolean | null
           word_length: number | null
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean | null
           device_token: string
@@ -70,6 +71,7 @@ export type Database = {
           ip_address: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -99,15 +101,16 @@ export type Database = {
           key: string
           updated_at: string
           updated_by: string | null
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           description?: string | null
           id?: string
           key: string
           updated_at?: string
           updated_by?: string | null
-          value: Json
+          value: NonNullable<Json>
         }
         Update: {
           description?: string | null
@@ -115,7 +118,7 @@ export type Database = {
           key?: string
           updated_at?: string
           updated_by?: string | null
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -133,6 +136,7 @@ export type Database = {
           word: string
           word_length: number
         }
+        ComputedFields: never
         Insert: {
           ban_reason?: string | null
           complaint_count?: number | null
@@ -178,6 +182,7 @@ export type Database = {
           theme_tags: string[] | null
           word_length: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           created_by?: string | null
@@ -232,6 +237,7 @@ export type Database = {
           variant: Database["public"]["Enums"]["puzzle_variant"]
           word_length: number
         }
+        ComputedFields: never
         Insert: {
           avg_branching_factor?: number | null
           created_at?: string
@@ -281,6 +287,7 @@ export type Database = {
           user_id: string | null
           window_start: string | null
         }
+        ComputedFields: never
         Insert: {
           endpoint: string
           id?: string
@@ -305,15 +312,16 @@ export type Database = {
           created_at: string
           game: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           activity_type?: string
           created_at?: string
           game: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           user_id: string
         }
         Update: {
@@ -321,7 +329,7 @@ export type Database = {
           created_at?: string
           game?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           user_id?: string
         }
         Relationships: []
@@ -334,8 +342,9 @@ export type Database = {
           moves: number
           session_id: string
           user_id: string
-          word_chain: Json
+          word_chain: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string
           date_local: string
@@ -343,7 +352,7 @@ export type Database = {
           moves: number
           session_id: string
           user_id: string
-          word_chain?: Json
+          word_chain?: NonNullable<Json>
         }
         Update: {
           completed_at?: string
@@ -352,7 +361,7 @@ export type Database = {
           moves?: number
           session_id?: string
           user_id?: string
-          word_chain?: Json
+          word_chain?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -366,6 +375,7 @@ export type Database = {
           puzzle_number: number
           start_word: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           date_local: string
@@ -392,13 +402,13 @@ export type Database = {
           created_at: string
           current_turn: string | null
           grid_seed: string
-          grid_state: Json
+          grid_state: NonNullable<Json>
           id: string
           invite_code: string | null
           is_bot_match: boolean
           moves_a: number
           moves_b: number
-          ownership: Json
+          ownership: NonNullable<Json>
           player_a: string
           player_b: string | null
           status: string
@@ -408,21 +418,22 @@ export type Database = {
           total_word_length_b: number
           turn_deadline: string | null
           updated_at: string
-          used_words: Json
+          used_words: NonNullable<Json>
           winner_id: string | null
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
           current_turn?: string | null
           grid_seed: string
-          grid_state?: Json
+          grid_state?: NonNullable<Json>
           id?: string
           invite_code?: string | null
           is_bot_match?: boolean
           moves_a?: number
           moves_b?: number
-          ownership?: Json
+          ownership?: NonNullable<Json>
           player_a: string
           player_b?: string | null
           status?: string
@@ -432,7 +443,7 @@ export type Database = {
           total_word_length_b?: number
           turn_deadline?: string | null
           updated_at?: string
-          used_words?: Json
+          used_words?: NonNullable<Json>
           winner_id?: string | null
         }
         Update: {
@@ -440,13 +451,13 @@ export type Database = {
           created_at?: string
           current_turn?: string | null
           grid_seed?: string
-          grid_state?: Json
+          grid_state?: NonNullable<Json>
           id?: string
           invite_code?: string | null
           is_bot_match?: boolean
           moves_a?: number
           moves_b?: number
-          ownership?: Json
+          ownership?: NonNullable<Json>
           player_a?: string
           player_b?: string | null
           status?: string
@@ -456,49 +467,50 @@ export type Database = {
           total_word_length_b?: number
           turn_deadline?: string | null
           updated_at?: string
-          used_words?: Json
+          used_words?: NonNullable<Json>
           winner_id?: string | null
         }
         Relationships: []
       }
       clash_moves: {
         Row: {
-          bonus_claims: Json
+          bonus_claims: NonNullable<Json>
           created_at: string
-          grid_snapshot: Json
+          grid_snapshot: NonNullable<Json>
           id: string
           match_id: string
           move_number: number
-          ownership_snapshot: Json
+          ownership_snapshot: NonNullable<Json>
           player_id: string
-          tiles_claimed: Json
-          tiles_used: Json
+          tiles_claimed: NonNullable<Json>
+          tiles_used: NonNullable<Json>
           word: string
         }
+        ComputedFields: never
         Insert: {
-          bonus_claims?: Json
+          bonus_claims?: NonNullable<Json>
           created_at?: string
-          grid_snapshot?: Json
+          grid_snapshot?: NonNullable<Json>
           id?: string
           match_id: string
           move_number: number
-          ownership_snapshot?: Json
+          ownership_snapshot?: NonNullable<Json>
           player_id: string
-          tiles_claimed?: Json
-          tiles_used?: Json
+          tiles_claimed?: NonNullable<Json>
+          tiles_used?: NonNullable<Json>
           word: string
         }
         Update: {
-          bonus_claims?: Json
+          bonus_claims?: NonNullable<Json>
           created_at?: string
-          grid_snapshot?: Json
+          grid_snapshot?: NonNullable<Json>
           id?: string
           match_id?: string
           move_number?: number
-          ownership_snapshot?: Json
+          ownership_snapshot?: NonNullable<Json>
           player_id?: string
-          tiles_claimed?: Json
-          tiles_used?: Json
+          tiles_claimed?: NonNullable<Json>
+          tiles_used?: NonNullable<Json>
           word?: string
         }
         Relationships: [
@@ -521,6 +533,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           description?: string | null
           enabled?: boolean
@@ -554,6 +567,7 @@ export type Database = {
           user_id: string
           words_used: number
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string
           created_at?: string
@@ -594,6 +608,7 @@ export type Database = {
           won: boolean | null
           words_used: number
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean | null
           completed_at?: string | null
@@ -625,7 +640,7 @@ export type Database = {
       measured_attempts: {
         Row: {
           band: string
-          chosen: Json
+          chosen: NonNullable<Json>
           error_abs_int: number
           id: string
           is_exact: boolean
@@ -636,9 +651,10 @@ export type Database = {
           submitted_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           band: string
-          chosen: Json
+          chosen: NonNullable<Json>
           error_abs_int: number
           id?: string
           is_exact?: boolean
@@ -651,7 +667,7 @@ export type Database = {
         }
         Update: {
           band?: string
-          chosen?: Json
+          chosen?: NonNullable<Json>
           error_abs_int?: number
           id?: string
           is_exact?: boolean
@@ -683,6 +699,7 @@ export type Database = {
           id: string
           reason: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           admin_user_id: string
@@ -713,6 +730,7 @@ export type Database = {
           usage_count_30d: number
           usage_count_7d: number
         }
+        ComputedFields: never
         Insert: {
           category: string
           last_used_date?: string | null
@@ -738,12 +756,13 @@ export type Database = {
           is_published: boolean
           puzzle_date: string
           seed: string | null
-          solution: Json
+          solution: NonNullable<Json>
           target_value_int: number
           template_id: string
-          tiles: Json
+          tiles: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           difficulty?: string
@@ -752,10 +771,10 @@ export type Database = {
           is_published?: boolean
           puzzle_date: string
           seed?: string | null
-          solution: Json
+          solution: NonNullable<Json>
           target_value_int: number
           template_id: string
-          tiles: Json
+          tiles: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -766,10 +785,10 @@ export type Database = {
           is_published?: boolean
           puzzle_date?: string
           seed?: string | null
-          solution?: Json
+          solution?: NonNullable<Json>
           target_value_int?: number
           template_id?: string
-          tiles?: Json
+          tiles?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
@@ -811,6 +830,7 @@ export type Database = {
           verified_at: string | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           canonical_value_int: number
           category: string
@@ -869,15 +889,16 @@ export type Database = {
           reveal_blurb: string
           reviewed_at: string | null
           reviewed_by: string | null
-          sanity_flags: Json
+          sanity_flags: NonNullable<Json>
           source_entity_id: string | null
           source_name: string
           source_property_id: string | null
-          sources: Json
+          sources: NonNullable<Json>
           status: string
           title: string
           unit_label: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           clue_text: string
@@ -891,11 +912,11 @@ export type Database = {
           reveal_blurb: string
           reviewed_at?: string | null
           reviewed_by?: string | null
-          sanity_flags?: Json
+          sanity_flags?: NonNullable<Json>
           source_entity_id?: string | null
           source_name?: string
           source_property_id?: string | null
-          sources?: Json
+          sources?: NonNullable<Json>
           status?: string
           title: string
           unit_label: string
@@ -913,11 +934,11 @@ export type Database = {
           reveal_blurb?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
-          sanity_flags?: Json
+          sanity_flags?: NonNullable<Json>
           source_entity_id?: string | null
           source_name?: string
           source_property_id?: string | null
-          sources?: Json
+          sources?: NonNullable<Json>
           status?: string
           title?: string
           unit_label?: string
@@ -932,11 +953,12 @@ export type Database = {
           id: string
           max_tile: number
           min_tile: number
-          operators: Json
+          operators: NonNullable<Json>
           slot_count: number
           template_key: string
           tile_count: number
         }
+        ComputedFields: never
         Insert: {
           allow_negative_intermediate?: boolean
           created_at?: string
@@ -944,7 +966,7 @@ export type Database = {
           id?: string
           max_tile?: number
           min_tile?: number
-          operators?: Json
+          operators?: NonNullable<Json>
           slot_count?: number
           template_key: string
           tile_count?: number
@@ -956,10 +978,79 @@ export type Database = {
           id?: string
           max_tile?: number
           min_tile?: number
-          operators?: Json
+          operators?: NonNullable<Json>
           slot_count?: number
           template_key?: string
           tile_count?: number
+        }
+        Relationships: []
+      }
+      morph_members: {
+        Row: {
+          club: string
+          joined: string
+          nickname: string
+          player: string
+        }
+        ComputedFields: never
+        Insert: {
+          club: string
+          joined?: string
+          nickname: string
+          player: string
+        }
+        Update: {
+          club?: string
+          joined?: string
+          nickname?: string
+          player?: string
+        }
+        Relationships: []
+      }
+      morph_player_progress: {
+        Row: {
+          data: NonNullable<Json>
+          revision: number
+          slot: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          data: NonNullable<Json>
+          revision: number
+          slot: string
+          user_id: string
+        }
+        Update: {
+          data?: NonNullable<Json>
+          revision?: number
+          slot?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      morph_totals: {
+        Row: {
+          day: string
+          event: string
+          game: string
+          source: string
+          total: number
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          event: string
+          game: string
+          source: string
+          total: number
+        }
+        Update: {
+          day?: string
+          event?: string
+          game?: string
+          source?: string
+          total?: number
         }
         Relationships: []
       }
@@ -971,6 +1062,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           friend_id: string
@@ -1000,6 +1092,7 @@ export type Database = {
           shifted_count: number
           time_taken_ms: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           exact_count?: number
@@ -1053,6 +1146,7 @@ export type Database = {
           updated_at: string
           winner_id: string | null
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -1098,6 +1192,7 @@ export type Database = {
           timer_mode: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           joined_at?: string
@@ -1118,6 +1213,7 @@ export type Database = {
           last_seen_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           is_online?: boolean
           last_seen_at?: string
@@ -1154,6 +1250,7 @@ export type Database = {
           turn_started_at: string | null
           winner_id: string | null
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -1221,6 +1318,7 @@ export type Database = {
           wins: number
           xp: number
         }
+        ComputedFields: never
         Insert: {
           current_streak?: number
           draws?: number
@@ -1250,7 +1348,7 @@ export type Database = {
           hints_used: number | null
           id: string
           invalid_guesses: number | null
-          moves: Json
+          moves: NonNullable<Json>
           puzzle_date: string
           session_id: string
           started_at: string
@@ -1258,13 +1356,14 @@ export type Database = {
           won: boolean | null
           word_length: number
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean | null
           completed_at?: string | null
           hints_used?: number | null
           id?: string
           invalid_guesses?: number | null
-          moves?: Json
+          moves?: NonNullable<Json>
           puzzle_date: string
           session_id: string
           started_at?: string
@@ -1278,7 +1377,7 @@ export type Database = {
           hints_used?: number | null
           id?: string
           invalid_guesses?: number | null
-          moves?: Json
+          moves?: NonNullable<Json>
           puzzle_date?: string
           session_id?: string
           started_at?: string
@@ -1296,6 +1395,7 @@ export type Database = {
           rating: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           feedback_text: string
@@ -1323,6 +1423,7 @@ export type Database = {
           start_word: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           date_local: string
@@ -1363,8 +1464,9 @@ export type Database = {
           started_at: string
           undo_used: boolean
           user_id: string
-          words: Json
+          words: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           date_local: string
@@ -1382,7 +1484,7 @@ export type Database = {
           started_at?: string
           undo_used?: boolean
           user_id: string
-          words?: Json
+          words?: NonNullable<Json>
         }
         Update: {
           created_at?: string
@@ -1401,7 +1503,7 @@ export type Database = {
           started_at?: string
           undo_used?: boolean
           user_id?: string
-          words?: Json
+          words?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -1414,6 +1516,7 @@ export type Database = {
           ip_address: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           alert_type: string
           created_at?: string | null
@@ -1441,6 +1544,7 @@ export type Database = {
           setting_name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           is_enabled?: boolean
@@ -1468,6 +1572,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           avatar_path?: string | null
           default_initials?: string | null
@@ -1494,6 +1599,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1514,24 +1620,25 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          settings: Json
-          stats: Json
+          settings: NonNullable<Json>
+          stats: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          settings?: Json
-          stats?: Json
+          settings?: NonNullable<Json>
+          stats?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
           id?: string
-          settings?: Json
-          stats?: Json
+          settings?: NonNullable<Json>
+          stats?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -1551,6 +1658,7 @@ export type Database = {
           word: string
           word_length: number
         }
+        ComputedFields: never
         Insert: {
           admin_notes?: string | null
           created_at?: string
@@ -1590,6 +1698,7 @@ export type Database = {
           rank: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       rush_best_runs: {
@@ -1606,6 +1715,7 @@ export type Database = {
           session_id: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       rush_daily_leaderboard: {
@@ -1620,6 +1730,7 @@ export type Database = {
           score: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_arcade_completions: {
@@ -1630,6 +1741,7 @@ export type Database = {
           unique_completers: number | null
           worst_moves: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_chain_completions: {
@@ -1643,6 +1755,7 @@ export type Database = {
           word_length: number | null
           worst_moves: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_grid_completions: {
@@ -1654,6 +1767,7 @@ export type Database = {
           unique_completers: number | null
           worst_moves: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_my_stats: {
@@ -1673,6 +1787,7 @@ export type Database = {
           rush_time_ms: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_overall_activity: {
@@ -1682,6 +1797,7 @@ export type Database = {
           sessions_started: number | null
           unique_users: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_rush_completions: {
@@ -1697,6 +1813,7 @@ export type Database = {
           unique_completers: number | null
           unique_players: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_user_engagement: {
@@ -1708,6 +1825,7 @@ export type Database = {
           total_days_played: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_user_stats_all: {
@@ -1727,6 +1845,7 @@ export type Database = {
           rush_time_ms: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_user_stats_chain: {
@@ -1737,6 +1856,7 @@ export type Database = {
           user_id: string | null
           wins: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_user_stats_grid: {
@@ -1747,6 +1867,7 @@ export type Database = {
           user_id: string | null
           wins: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_user_stats_rush: {
@@ -1758,6 +1879,7 @@ export type Database = {
           total_ms: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
@@ -1814,7 +1936,35 @@ export type Database = {
       }
       join_clash_match: { Args: { p_match_id: string }; Returns: string }
       join_match: { Args: { p_match_id: string }; Returns: string }
-      recalculate_measured_category_usage: { Args: never; Returns: undefined }
+      morph_count: {
+        Args: { action: string; board: string; channel: string }
+        Returns: undefined
+      }
+      morph_finish: {
+        Args: { b: Json; board: string; played: string }
+        Returns: number
+      }
+      morph_join: {
+        Args: { p_invite?: string; p_name: string }
+        Returns: string
+      }
+      morph_percentile: {
+        Args: { p_board: string; p_day: string }
+        Returns: number
+      }
+      morph_scores: {
+        Args: { p_board: string; p_club: string }
+        Returns: {
+          hard: boolean
+          mine: boolean
+          nickname: string
+          score: number
+        }[]
+      }
+      recalculate_measured_category_usage: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user" | "beta_tester"
@@ -1835,12 +1985,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1864,11 +2014,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1889,11 +2039,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1914,11 +2064,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1931,11 +2081,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
