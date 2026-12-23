@@ -6,6 +6,7 @@ import { MoveBadges } from "@/components/play/Badges";
 import { ColorScale } from "@/components/play/ColorScale";
 import { colorMedal, colorMove, colorProgress, LAYER_BONUS, medalOrder, medalScores, shade } from "@/lib/grid/colors";
 import { loadDictionary, isDictionaryLoaded } from "@/lib/grid/dictionary";
+import { hintSound } from "@/lib/gameAudio";
 import { playBacktrack, playInvalidMove, playTileSelect, playWordSubmit } from "@/lib/grid/audioManager";
 import { playWin, playLose } from "@/lib/chain/audioManager";
 import { shareUrl } from "@/lib/links";
@@ -86,6 +87,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
     renderPath(next);
   }
   const [bonus, setBonus] = useState<number[]>([]);
+  const [scored, setScored] = useState<number[]>([]);
   const [error, setError] = useState("");
   const pointer = useRef<{ id: number; point: GridPoint | null; last: number } | null>(null);
   const { grid, score, submittedWords, isWin, isEnded, purpleCount, moves, hintsUsed } = round;
@@ -108,7 +110,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
   const target = medalOrder.find(name => medalScores[name] > score);
   const cascade = Math.min(3, word.length - 4, tiles.filter((t, p) => !path.includes(p) && t.progress < 2).length);
   const status = colors
-    ? word ? word + (preview ? "  +" + preview.total + " pts" : "")
+    ? word ? <>{word}{preview && <strong className="score-tag">+{preview.total} pts</strong>}</>
       : last ? last.word + "  +" + last.score + (last.layerPoints ? " · Layer " + layers + " complete!" : " pts")
       : replay ? "Beat your daily score of " + dailyScore + "." : "Trace 4+ letters. Each color step scores 1."
     : word ? word + (cascade > 0 ? "  ·  +" + cascade + " cascade" : "")
@@ -134,6 +136,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
     if (isEnded) return;
     setError("");
     if (unlocked.length) setUnlocked([]);
+    if (scored.length) { setScored([]); setBonus([]); }
     clock.touch();
     const before = livePath.current;
     const next = traceTile(before, p, dragging);
@@ -188,6 +191,9 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
   function reveal() {
     if (isEnded || (!practice && hintsUsed >= 3 && !hinted) || boardChanged()) return;
     resetSelection();
+    if (sound) hintSound();
+    setScored([]);
+    setBonus([]);
     setPath(round.route);
     clock.touch();
     const next = { ...round, ...clock.stamp(), hintsUsed: hintsUsed + Number(!hinted), hintedAt: moves };
@@ -206,6 +212,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
     const step = advanceGrid({ ...round, ...clock.stamp() }, path)!;
     resetSelection();
     setBonus(step.bonus);
+    setScored([...path, ...step.bonus]);
     const next = step.next;
     if (practice) setRound(next);
     else {
@@ -217,7 +224,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
     if (sound) {
       if (next.isWin) playWin();
       else if (next.isEnded) playLose();
-      else playWordSubmit(word.length);
+      else playWordSubmit(word.length, !!step.color?.layerPoints || step.points.power > 0);
     }
     if (next.isEnded) { setResult(true); setFresh(true); }
   }
@@ -322,9 +329,12 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
                   ", " + label + (tile.isPower ? ", lightning" : "") + (extra ? ", bonus" : "")}
                   style={colors && !picked ? { backgroundColor: tileShade.fill } : undefined}
                   className={"cell " + (colors ? "color-cell" : "tier-" + tile.progress) +
-                    (picked ? " picked" : "") + (extra ? " extra" : "")}
+                    (picked ? " picked" : "") + (extra ? " extra" : "") +
+                    (path[path.length - 1] === i ? " trace-tip" : "")}
                   disabled={isEnded} aria-pressed={picked} onClick={e => { if (e.detail === 0) select(i, false); }}>
                   <b key={tile.char}>{tile.char}</b>
+                  {scored.includes(i) && !picked && <i key={"score-" + moves} className="scored-tile" aria-hidden="true"
+                    style={{ animationDelay: Math.min(10, scored.indexOf(i)) * 26 + "ms" }} />}
                   {colors ? <span key={tile.progress} className="tile-level">{tile.progress || ""}</span> :
                     <span className="level">{tile.progress === 2 ? <Check /> : tile.progress === 1 ? "•" : ""}</span>}
                   {tile.isPower && <Zap className="bolt" fill="#ffda52" />}
@@ -333,7 +343,14 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
                 </button>;
               })}
               <svg className="trace" aria-hidden="true" viewBox="0 0 500 500">
-                <polyline points={path.map(p => ((p % 5) * 100 + 50) + "," + (Math.floor(p / 5) * 100 + 50)).join(" ")} />
+                {path.slice(1).map((to, index) => {
+                  const from = path[index];
+                  const x = (from % 5) * 100 + 50, y = Math.floor(from / 5) * 100 + 50;
+                  const dx = (to % 5 - from % 5) * 100, dy = (Math.floor(to / 5) - Math.floor(from / 5)) * 100;
+                  // Only link the edges of the selected tiles. Leave glyphs and level numbers clear.
+                  const line = { x1: x + dx * .34, y1: y + dy * .34, x2: x + dx * .66, y2: y + dy * .66 };
+                  return <g key={from + "-" + to}><line {...line} /><line {...line} className="thread" /></g>;
+                })}
               </svg>
             </div>
           </div>
@@ -348,7 +365,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
         </div>
         {isEnded ? <button className="primary" onClick={() => setResult(true)}>View results <ChevronRight /></button> :
           <div className="actions">
-            <button className="subtle" disabled={!path.length} onClick={resetSelection}><Eraser /> Clear</button>
+            <button className="subtle" disabled={!path.length} onClick={() => { if (sound) playBacktrack(); resetSelection(); }}><Eraser /> Clear</button>
             <button className="subtle" disabled={!practice && hintsUsed >= 3 && !hinted} onClick={reveal}>
               <Lightbulb />{hinted ? "Repeat" : practice ? "Hint" : "Hint · " + (3 - hintsUsed)}
             </button>

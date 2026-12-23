@@ -10,7 +10,8 @@ import { ChainHistory, ChainTrail } from "@/components/play/ChainTrail";
 import { compareReplay, replayGoal, replayPrompt } from "@/lib/chain/replay";
 import { chainRoute, diamondTarget } from "@/lib/chain/route";
 import { advanceChain, askForHelp, chainError, currentWord, NUDGES, openChain, swapState, undoChain, type ChainRound } from "@/lib/chain/round";
-import { playKeyPress, playMorphError, playMorphSuccess, playWin, playLose } from "@/lib/chain/audioManager";
+import { hintSound, undoSound } from "@/lib/gameAudio";
+import { playTileFocus, playKeyPress, playMorphError, playMorphSuccess, playWin, playLose } from "@/lib/chain/audioManager";
 import { loadGameState, loadSettings, saveSettings, type GameState } from "@/lib/storage";
 import { backspace, chooseTile, clearInput, enterLetter } from "@/lib/chain/input";
 import { shareUrl } from "@/lib/links";
@@ -167,7 +168,11 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
     }
     const next = advanceChain(puzzle, round, draft)!;
     commit(next);
-    if (sound) (next.won ? playWin : next.completed ? playLose : playMorphSuccess)();
+    if (sound) {
+      if (next.won) playWin();
+      else if (next.completed) playLose();
+      else playMorphSuccess(!swap.ready && swapState(next).ready);
+    }
   }
 
   function type(key: string) {
@@ -179,6 +184,7 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
   }
 
   function erase() {
+    if (sound && (draft || position !== null)) undoSound();
     setError("");
     setInput(value => backspace(value, current));
   }
@@ -252,7 +258,7 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
         </div>
         <div className="chain-hud">
           <div className="chain-goal"><small><Flag fill="currentColor" /> Goal</small><b>{goal}</b></div>
-          <div><b className={left <= 2 && !completed ? "warning" : ""}>{left}</b>{left === 1 ? "move" : "moves"} left</div>
+          <div><b key={left} className={left <= 2 && !completed ? "warning" : ""}>{left}</b>{left === 1 ? "move" : "moves"} left</div>
           <div title={originalTarget ? "Target when you finished" : "Shortest route for this mode"} aria-label={"Diamond target " + baseline + " moves"}>
             <b><Gem fill="var(--gold)" />{baseline}</b>{originalTarget ? "old target" : "best route"}
           </div>
@@ -271,9 +277,10 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
               onClick={() => {
                 setError("");
                 clock.touch();
+                if (sound) playTileFocus();
                 setInput(value => chooseTile(value, i, current, swap.ready));
               }}>
-              {draft[i] || letter}
+              <span key={draft[i] || letter}>{draft[i] || letter}</span>
             </button>;
           })}
         </div>
@@ -286,11 +293,11 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
         </div>
         {completed ? <button className="primary" onClick={() => setResult(true)}>View results <ChevronRight /></button> : <>
           <div className="actions">
-            <button className="subtle" onClick={() => commit(undoChain(round))} disabled={!moves.length}>
+            <button className="subtle" onClick={() => { if (sound) undoSound(); commit(undoChain(round)); }} disabled={!moves.length}>
               <Undo2 /> Undo
             </button>
             <button className={"subtle" + (hinted ? " show-word" : "")}
-              onClick={() => commit(askForHelp(puzzle, round, practice))}
+              onClick={() => { if (sound) hintSound(); commit(askForHelp(puzzle, round, practice)); }}
               disabled={!path || revealed || (!hinted && !practice && hintsUsed >= NUDGES)}>
               {hinted ? <Eye /> : <Lightbulb />}
               {revealed ? "Shown" : hinted ? "Reveal" : practice ? "Nudge" : "Nudge " + (NUDGES - hintsUsed)}
@@ -299,7 +306,7 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
           </div>
           <div className="keyboard" aria-label="On-screen keyboard">
             {keyboard.map((row, i) => <div key={row}>
-              {i === 2 && <button onClick={resetInput} className="wide" aria-label="Clear input">Clear</button>}
+              {i === 2 && <button onClick={() => { if (sound && (draft || position !== null)) undoSound(); resetInput(); }} className="wide" aria-label="Clear input">Clear</button>}
               {[...row].map(k => <button key={k} onClick={() => type(k)}>{k}</button>)}
               {i === 2 && <button onClick={erase} className="wide" aria-label="Backspace"><Delete /></button>}
             </div>)}
@@ -315,9 +322,9 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
           {practice ? "Back to today" : "Practice"} <ArrowRight />
         </button>
       </div>
-      <ChainHistory words={words} goal={goal} />
+      <ChainHistory words={words} goal={goal} remaining={steps} completed={completed} />
     </div>
-    {completed && result && <Result game="chain" won={won}
+    {completed && result && <Result game="chain" won={won} diamond={diamond}
       title={!won ? "Out of moves" : diamond ? "Diamond chain!" :
         practice ? "Chain complete!" : length === 4 ? "Daily complete!" : "Bonus complete!"}
       summary={(won ? "Solved in " + moves.length + (originalTarget ? " moves · Original target " : " moves · Best ") + baseline : "One route to " + goal) +

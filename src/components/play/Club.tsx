@@ -8,6 +8,7 @@ import {
 import { loadGameState, loadStats } from "@/lib/storage";
 import { loadGridGameState, loadGridStats } from "@/lib/gridStorage";
 import { BadgeFiles, BadgeShelf, RoundBadges, SaveStatus } from "./Badges";
+import { Medallion } from "./Artwork";
 import { Lesson } from "./Lesson";
 import { ColorScale } from "./ColorScale";
 import { COLOR_MOVES, LAYER_BONUS, medalScores } from "@/lib/grid/colors";
@@ -207,8 +208,8 @@ export function NextDaily({ day, current, won }: { day: string; current: 4 | 5 |
   </>;
 }
 
-export function Result({ game, won, title, summary, share, awards, fresh = false, children, close }: {
-  game: Game; won: boolean; title: string; summary: string; share: string; awards?: string[]; fresh?: boolean;
+export function Result({ game, won, title, summary, share, awards, fresh = false, diamond = false, children, close }: {
+  game: Game; won: boolean; title: string; summary: string; share: string; awards?: string[]; fresh?: boolean; diamond?: boolean;
   children: ReactNode; close: () => void;
 }) {
   const [copy, setCopy] = useState<"ready" | "copied" | "manual">("ready");
@@ -222,8 +223,8 @@ export function Result({ game, won, title, summary, share, awards, fresh = false
     }
   }
   return <Modal title={title} accent={game} close={close}>
-    <div className="result">
-      {won && !awards?.length && <div className="trophy"><Star /><Trophy /><Star /></div>}
+    <div className={"result" + (awards?.length ? " with-awards" : "")}>
+      {won && <Medallion grid={game === "grid"} diamond={diamond} fresh={fresh} />}
       <p className="result-copy">{summary}</p>
       <RoundBadges game={game} awards={awards} fresh={fresh} />
       {(localData.isTemporary() || (fresh && !!awards?.length)) && <SaveStatus />}

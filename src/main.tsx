@@ -3,6 +3,7 @@ import App from "./App.tsx";
 import { recoverAwards } from "./lib/collection";
 import { getEasternDateString } from "./lib/dateUtils";
 import "./play.css";
+import "./finish.css";
 
 recoverAwards(getEasternDateString());
 

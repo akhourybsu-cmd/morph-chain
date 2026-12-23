@@ -10,7 +10,18 @@ const keys = {
 
 export type Preference = keyof typeof keys;
 export type Preferences = Record<Preference, boolean>;
-export const isPreference = (key: string | null) => !key || Object.values(keys).includes(key);
+const volumeKey = "morph.volume";
+export const isPreference = (key: string | null) => !key || key === volumeKey || Object.values(keys).includes(key);
+
+export function effectsVolume() {
+  const value = readLocal<number>(volumeKey);
+  return Number.isInteger(value) && value >= 5 && value <= 100 ? value : 70;
+}
+
+export function saveVolume(value: number) {
+  if (Number.isFinite(value)) saveLocal(volumeKey, Math.min(100, Math.max(5, Math.round(value))));
+  return effectsVolume();
+}
 
 function flag(value: unknown, fallback: boolean) {
   return typeof value === "boolean" ? value : fallback;

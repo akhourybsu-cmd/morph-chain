@@ -1,3 +1,4 @@
+import { effect } from "@/lib/gameAudio";
 import { useState } from "react";
 import { ArrowRight, Check, RotateCcw, Zap } from "lucide-react";
 
@@ -20,6 +21,8 @@ export function Lesson({ game }: { game: "chain" | "grid" }) {
     : ladder ? picked ? "Now pick " + next[change] + " to make " + next + "." : "Tap the " + word[change] + " in " + word + "."
     : "Tap " + grid[target] + (step ? " next." : " to start.");
   function advance() {
+    if (step === 3) void effect("bloom", "move", 1, .65);
+    else void effect("glass", "touch", .75 + step * .1, .4);
     setStep(step + 1);
     setPicked(false);
     setMistake(false);
@@ -38,7 +41,7 @@ export function Lesson({ game }: { game: "chain" | "grid" }) {
           onClick={() => {
             setMistake(i !== target);
             if (i !== target) return;
-            if (ladder) setPicked(true);
+            if (ladder) { void effect("key", "touch", 1, .55); setPicked(true); }
             else advance();
           }}>
           {c}{!ladder && c === "I" && <Zap size={14} fill="var(--gold)" />}

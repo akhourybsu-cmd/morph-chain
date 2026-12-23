@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, Check, History, Link2, MoveRight } from "lucide-react";
+import { ArrowRight, Check, Flag, History, Link2, MoveRight } from "lucide-react";
 import { Modal } from "./Club";
 
 type TrailProps = { words: string[]; goal: string };
@@ -41,10 +41,15 @@ export function ChainTrail({ words, goal }: TrailProps) {
   </>;
 }
 
-export function ChainHistory({ words, goal }: TrailProps) {
+export function ChainHistory({ words, goal, remaining, completed }: TrailProps & { remaining?: number; completed: boolean }) {
   return <aside className="tracker chain-history">
     <h2><Link2 /> Your chain</h2>
     <WordList words={words} goal={goal} />
+    {!completed && !!remaining && <div className="destination">
+      <span><Flag fill="currentColor" />{goal}</span>
+      <div className="waypoints" aria-hidden="true">{Array.from({length: remaining}, (_, i) => <i key={i} />)}</div>
+      <b>{remaining} {remaining === 1 ? "step" : "steps"} left</b>
+    </div>}
     <p className="chain-note">{words.length > 1
       ? "Highlighted letters show what you changed on each move."
       : "Your moves will appear here. Try changing one letter to make a new word."}</p>

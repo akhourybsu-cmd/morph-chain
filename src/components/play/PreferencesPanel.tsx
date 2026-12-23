@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Check, Eye, Moon, Sparkles, Volume2 } from "lucide-react";
+import { Check, Eye, Moon, Play, Sparkles, Volume2 } from "lucide-react";
 import type { Preference, Preferences } from "@/lib/preferences";
 import { localData } from "@/lib/localData";
+import { previewSound } from "@/lib/gameAudio";
 import { Modal } from "./Club";
 
 const options = [
@@ -12,7 +13,8 @@ const options = [
   { key: "reduce", title: "Reduce motion", description: "Skip tile, button and badge animations.", Icon: Sparkles },
 ] as const;
 
-export default function PreferencesPanel({ values, toggle, close }: {
+export default function PreferencesPanel({ values, toggle, volume, onVolume, close }: {
+  volume: number; onVolume: (level: number) => void;
   values: Preferences; toggle: (key: Preference) => void; close: () => void;
 }) {
   const [motion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)"));
@@ -27,12 +29,19 @@ export default function PreferencesPanel({ values, toggle, close }: {
       {options.map(({ key, title, description, Icon }) => {
         const enforced = key === "reduce" && system;
         const checked = values[key] || enforced;
-        return <button key={key} role="switch" aria-checked={checked} aria-label={title} aria-describedby={"about-" + key}
+        return <Fragment key={key}><button role="switch" aria-checked={checked} aria-label={title} aria-describedby={"about-" + key}
           disabled={enforced} onClick={() => toggle(key)}>
           <Icon /><span><b>{title}</b>
             <small id={"about-" + key}>{enforced ? "Your device already reduces motion." : description}</small>
           </span><i>{checked && <Check />}</i>
-        </button>;
+        </button>
+        {key === "sound" && <div className="volume-controls">
+          <label htmlFor="effect-volume">{volume}%</label>
+          <input id="effect-volume" aria-label="Effects volume" type="range" min={5} max={100} step={5}
+            aria-valuetext={volume + "%"} value={volume} onChange={e => onVolume(e.currentTarget.valueAsNumber)} />
+          <button disabled={!checked} aria-label="Preview sound" onClick={previewSound}><Play fill="currentColor" />Preview</button>
+        </div>}
+        </Fragment>;
       })}
     </div>
     <p className="muted settings-note" role="status">{localData.isTemporary()
