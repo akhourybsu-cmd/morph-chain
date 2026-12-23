@@ -307,7 +307,10 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
                 trace(e);
                 pointer.current = null;
               }}
-              onLostPointerCapture={e => { if (pointer.current?.id === e.pointerId) pointer.current = null; }}
+              onLostPointerCapture={e => {
+                // Touch can transfer implicit capture from a child to the mat.
+                if (e.target === e.currentTarget && pointer.current?.id === e.pointerId) pointer.current = null;
+              }}
               onPointerCancel={e => { if (pointer.current?.id === e.pointerId) pointer.current = null; }}
               onContextMenu={e => e.preventDefault()}>
               {tiles.map((tile, i) => {

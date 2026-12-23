@@ -989,7 +989,10 @@ svg { display: block; flex-shrink: 0; }
   .chain-board .chain-message { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  /* Even very short transitions on "all" interpolate the board's container
+     sizes for a frame. Disable them entirely and omit animated bonus labels. */
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .pop { display: none; }
 }
 
 /* Launch help stays optional and never changes today's board. */
@@ -1081,9 +1084,10 @@ svg { display: block; flex-shrink: 0; }
 }
 [data-cues=more] .color-cell .tile-level:empty::before { content: "0"; }
 [data-motion=reduce] *, [data-motion=reduce] *::before, [data-motion=reduce] *::after {
-  animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important;
+  animation: none !important; transition: none !important;
 }
-@media (max-width: 355px) {
+[data-motion=reduce] .pop { display: none; }
+@media (max-width: 380px) {
   .mast:has(.back) .logo { font-size: 0; }
   .tools .tool { min-width: 37px; }
   .preferences button { gap: 7px; }
