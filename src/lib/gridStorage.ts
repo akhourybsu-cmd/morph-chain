@@ -6,6 +6,7 @@ import type { Tile } from './grid/gridGenerator';
 import { loadTieredProgress, saveTieredProgress, TieredProgress, getMedalForMoves, MedalType } from './gridAchievements';
 
 export interface SubmittedWord {
+  freed?: number;
   layerPoints?: number;
   power?: number;
   word: string;
@@ -317,7 +318,9 @@ export const recordCascadeUpgrade = (count: number): void => {
  * Records a Grid game win/completion
  * Updates all completion stats, streaks, and leaderboard
  */
-export const recordGridWin = (payload: GridResult): void => {
+export const recordGridWin = (payload: GridResult, finishedAt?: number): void => {
+  const completedAt = new Date(Number.isFinite(finishedAt) && Math.abs(finishedAt) <= 8640000000000000
+    ? finishedAt : Date.now()).toISOString();
   try {
     const stats = loadGridStats();
     const alias = loadGridAlias();
@@ -339,7 +342,7 @@ export const recordGridWin = (payload: GridResult): void => {
         stats.bestMovesDate = payload.dateSeed;
       }
     }
-    stats.completedGames.push({ ...payload, completedAt: new Date().toISOString() });
+    stats.completedGames.push({ ...payload, completedAt });
 
     // Keep only last 30
     if (stats.completedGames.length > 30) {
@@ -411,7 +414,7 @@ export const recordGridWin = (payload: GridResult): void => {
       moves: payload.moves,
       wordsUsed: payload.wordsUsed,
       timeToCompleteMs: payload.timeToCompleteMs,
-      completedAt: new Date().toISOString(),
+      completedAt,
       deviceAlias: alias || undefined,
       score: payload.score,
     });
@@ -483,9 +486,32 @@ export interface GridGameState {
   awards?: string[];
 }
 
+// A board contains 25 tiles and a word log. Keep a rolling cache, so years
+// of daily play cannot exhaust storage. Lifetime totals, badges, cloud rows
+// and the pending upload queue are independent of these board copies.
+export const cacheGridBoard = (state: GridGameState) => {
+  const day = state.dailySeed;
+  const key = GRID_GAME_STATE_KEY + "_" + day;
+  const value = JSON.stringify(state);
+  if (localData.getItem(key) === value) return;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    let dates: string[] = [];
+    try {
+      const raw = JSON.parse(localData.getItem("morphGrid_cacheDays") ?? "[]");
+      if (Array.isArray(raw)) dates = raw.filter(d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d));
+    } catch { /* Start a new index if an old reference was damaged. */ }
+    if (!dates.includes(day)) {
+      dates.push(day);
+      while (dates.length > 32) localData.removeItem(GRID_GAME_STATE_KEY + "_" + dates.shift());
+      localData.setItem("morphGrid_cacheDays", JSON.stringify(dates));
+    }
+  }
+  localData.setItem(key,value);
+};
+
 export const saveGridGameState = (state: GridGameState): void => {
   try {
-    localData.setItem(`${GRID_GAME_STATE_KEY}_${state.dailySeed}`, JSON.stringify(state));
+    cacheGridBoard(state);
   } catch (e) {
     console.error('Error saving Grid game state:', e);
   }

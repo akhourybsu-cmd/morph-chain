@@ -1,3 +1,4 @@
+import { playerKey } from "@/lib/localData";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -30,7 +31,7 @@ export default function ChainPage(props: PlayProps) {
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     function refresh(event: StorageEvent) {
-      if (!practice && event.key === "morphchain_state_" + length) setRevision(v => v + 1);
+      if (!practice && event.key === playerKey("morphchain_state_" + length)) setRevision(v => v + 1);
     }
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);

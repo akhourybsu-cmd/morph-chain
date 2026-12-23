@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   ArrowLeft, ArrowRight, CalendarDays, Check, CircleHelp, Copy, Flame, Grid2X2,
-  Link2, Medal, Moon, Settings, Share2, Shuffle, Star, Sun, Trophy, Volume2, VolumeX, X,
+  Link2, Medal, Moon, UserRound, Cloud, CloudOff, Settings, Share2, Shuffle, Star, Sun, Trophy, Volume2, VolumeX, X,
 } from "lucide-react";
 import { loadGameState, loadStats } from "@/lib/storage";
 import { loadGridGameState, loadGridStats } from "@/lib/gridStorage";
@@ -23,7 +23,8 @@ export type PlayProps = {
   help: (game: Game) => void;
 };
 
-export function Header({ dark, sound, onDark, onSound, onStats, onSettings }: {
+export function Header({ dark, sound, onDark, onSound, onStats, onSettings, onAccount, signedIn, waiting }: {
+  onAccount: () => void; signedIn: boolean; waiting: boolean;
   dark: boolean; sound: boolean; onDark: () => void; onSound: () => void; onStats: () => void; onSettings: () => void;
 }) {
   const home = useLocation().pathname === "/";
@@ -34,6 +35,10 @@ export function Header({ dark, sound, onDark, onSound, onStats, onSettings }: {
         <img src="/morph.svg" width="46" height="40" alt="" />MORPH
       </Link>
       <div className="tools">
+        <button className={"tool player-button" + (signedIn ? " connected" : "")} onClick={onAccount}
+          aria-label={signedIn ? "Your account" : "Sign in or create account"} aria-haspopup="dialog">
+          {waiting ? <CloudOff /> : signedIn ? <Cloud /> : <UserRound />}<span>{signedIn ? "Account" : "Sign in"}</span>
+        </button>
         <button onClick={onStats} className="tool stats-button" aria-label="Stats and achievements">
           <Trophy size={20} /><span>Stats</span>
         </button>
@@ -119,7 +124,9 @@ export function Rules({ game, close, classic = false }: { game: Game; close: () 
   </Modal>;
 }
 
-export function Stats({ day, close }: { day: string; close: () => void }) {
+export function Stats({ day, close, account, player }: {
+  day: string; close: () => void; account: () => void; player: string | null;
+}) {
   const [game, setGame] = useState<Game>(useLocation().pathname === "/grid" ? "grid" : "chain");
   const chain = game === "chain";
   const c = loadStats();
@@ -137,6 +144,7 @@ export function Stats({ day, close }: { day: string; close: () => void }) {
       <button aria-pressed={chain} onClick={() => setGame("chain")}>Morph Chain</button>
       <button aria-pressed={!chain} onClick={() => setGame("grid")}>Morph Grid</button>
     </div>
+    <button className="stats-player" onClick={account}><UserRound />{player || "Sign in or create an account to sync"}<ArrowRight /></button>
     <div className="stat-cells">
       <div><b>{chain ? c.overall.won : g.gamesCompleted}</b>{chain ? "Wins" : "Finishes"}</div>
       <div><b><Flame size={19} />{streak}</b>Day streak</div>
@@ -145,6 +153,12 @@ export function Stats({ day, close }: { day: string; close: () => void }) {
     <p className="muted breakdown">{chain
       ? "Daily wins " + c.byLength[4].won + " · Bonus wins " + c.byLength[5].won
       : "Words played " + g.totalWordsAllGames + " · Best layers " + g.bestColorLayers}</p>
+    <div className="stats-detail">{chain
+      ? <><span>{c.overall.played} played</span><span>{c.overall.played ? Math.round(100 * c.overall.won / c.overall.played) + "%" : "—"} win rate</span>
+        <span>{c.overall.hardModeStreak} hard streak</span></>
+      : <><span>{g.gamesPlayed} started</span><span>Longest · {g.longestWord || "—"}</span>
+        <span>{g.totalPowerUses} lightning</span></>}
+    </div>
     {!chain && <>
       <h3 className="badge-head">Lifetime medals <span>Color best · {g.bestColorScore || "—"}</span></h3>
       <div className="medal-track">
@@ -154,7 +168,7 @@ export function Stats({ day, close }: { day: string; close: () => void }) {
       {!!g.bestMoves && <p className="muted breakdown">Classic best · {g.bestMoves} moves · {g.bestScore} pts</p>}
     </>}
     <BadgeShelf key={game} game={game} stats={c} streak={streak} day={day} />
-    <SaveStatus />
+    {(!player || localData.isTemporary()) && <SaveStatus />}
     <BadgeFiles day={day} refresh={() => setVersion(v => v + 1)} />
     <div className="stats-help">
       <Link to="/support" onClick={close}>Help</Link>

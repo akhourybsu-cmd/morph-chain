@@ -1,3 +1,4 @@
+import { playerKey } from "@/lib/localData";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowRight, Check, ChevronRight, Eraser, Lightbulb, List, Medal, RotateCcw, Sparkles, Zap } from "lucide-react";
@@ -29,7 +30,7 @@ export default function GridPage(props: PlayProps) {
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     function refresh(event: StorageEvent) {
-      if (!practice && event.key === "morphGrid_gameState_" + props.day) setRevision(v => v + 1);
+      if (!practice && event.key === playerKey("morphGrid_gameState_" + props.day)) setRevision(v => v + 1);
     }
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);

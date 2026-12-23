@@ -4,6 +4,8 @@ import type { TileState } from "@/components/HintTile";
 import { CURATED_4L_WORDS, CURATED_5L_WORDS } from "./curatedDictionary";
 import { getExpanded4LDictionary } from "./chainDictionary4L";
 import { getExpanded5LDictionary } from "./chainDictionary5L";
+import future4 from "./chain/calendar4.txt?raw";
+import future5 from "./chain/calendar5.txt?raw";
 import { CURATED_4L_PUZZLES } from "./curatedPuzzles4L";
 import { CURATED_5L_PUZZLES } from "./curatedPuzzles5L";
 
@@ -37,11 +39,24 @@ export type ChainPuzzle = Puzzle & { wordLength: ChainLength; puzzleIndex: numbe
 
 const pool = (length: ChainLength) => length === 4 ? CURATED_4L_PUZZLES : CURATED_5L_PUZZLES;
 
-// One offline rotation for all devices. The day number never wraps with the list.
-// The tested minimum is the single-swap baseline, before earned shortcuts.
+// Preserve the first 444 daily IDs, including the 44 days that had already
+// wrapped. From Dec 24, 2026, play the new edition before reusing the original.
+export const NEXT_EDITION = 444;
+const edition = { 4: future4.trim().split(/\s+/), 5: future5.trim().split(/\s+/) };
+const size = (n: ChainLength) => pool(n).length + edition[n].length;
+function slot(n: ChainLength, i: number) {
+  return i < NEXT_EDITION ? i % pool(n).length : (pool(n).length + i - NEXT_EDITION) % size(n);
+}
+
+function pairFor(n: ChainLength, i: number) {
+  const position = slot(n, i);
+  if (position < pool(n).length) return pool(n)[position];
+  const row = edition[n][position - pool(n).length];
+  return { start: row.slice(0, n), goal: row.slice(n, 2*n), minDist: Number(row[2*n]) };
+}
+
 export function puzzleForDay(wordLength: ChainLength, date: string, index = getDailySequenceNumber(LAUNCH_DAY, date) - 1): ChainPuzzle {
-  const pairs = pool(wordLength);
-  const pair = pairs[index % pairs.length];
+  const pair = pairFor(wordLength, index);
   const minDistance = pair.minDist ?? calculateDistance(pair.start, pair.goal);
   return {
     date, wordLength, startWord: pair.start, goalWord: pair.goal, minDistance,
@@ -53,11 +68,12 @@ export const getDailyPuzzle = (length: ChainLength = 4) => puzzleForDay(length, 
 
 export function getPracticePuzzle(length: ChainLength, excludeIndex?: number, today = getEasternDateString()) {
   const daily = puzzleForDay(length, today);
-  const size = pool(length).length;
-  const choices = pool(length).map((_, i) => i).filter(i =>
-    i !== daily.puzzleIndex % size && (excludeIndex === undefined || i !== excludeIndex % size)
-  );
-  return puzzleForDay(length, today, choices[Math.floor(Math.random() * choices.length)]);
+  const avoid = [slot(length, daily.puzzleIndex)];
+  if (excludeIndex !== undefined && slot(length, excludeIndex) !== avoid[0]) avoid.push(slot(length, excludeIndex));
+  let position = Math.floor(Math.random() * (size(length) - avoid.length));
+  for (const excluded of avoid.sort((a,b) => a-b)) if (position >= excluded) position++;
+  const index = position < pool(length).length ? position : position - pool(length).length + NEXT_EDITION;
+  return puzzleForDay(length, today, index);
 }
 
 export const isValidWord = (word: string, wordLength: number = 4): boolean => {

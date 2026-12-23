@@ -15,16 +15,17 @@ export default function Help({ privacy = false }: { privacy?: boolean }) {
     <Link to="/" className="back-games"><ArrowLeft /> Games</Link>
     <h1>{title}</h1>
     {privacy ? <>
-      <p>Effective December 22, 2026 · Morph Games</p>
+      <p>Effective December 23, 2026 · Morph Games</p>
       <h2>Playing and saving</h2>
-      <p>Morph Chain and Morph Grid work without an account. The games save moves, words, dates, hints, scores, streaks, achievements and preferences in this browser on your device. They don’t sync across browsers or devices.</p>
-      <p>The games do not upload your puzzle history or use it for advertising. Your operating system may include local data in a device backup, depending on your settings.</p>
+      <p>Morph Chain and Morph Grid work without an account. As a guest, your moves, words, hints, scores, streaks and badges are saved in this browser. Settings, practice and replays stay on this device.</p>
+      <p>You can create an account with an email and password. Supabase handles sign-in and stores your account and daily progress. Saved progress includes dates, moves, words, hints, timestamps, scores, stats and badges so you can resume on other devices. Your browser stores a session and a local copy of your progress. We don’t use puzzle history for advertising.</p>
+      <p>When creating an account you can choose to copy existing guest progress. Signing in to an existing account keeps guest records separate. Sign out before sharing your device.</p>
       <h2>Website and external services</h2>
       <p>When you load the website, our hosting provider, Lovable, receives web requests that can include your IP address, browser details and the pages requested.</p>
       <h2>Sharing is optional</h2>
-      <p>Share sends a result to an app you choose or copies it to your clipboard. A badge backup contains badge identifiers and unlock dates. You choose where to save that file. Restores are read on your device. Other apps handle shared information under their own policies.</p>
+      <p>Share sends a result to an app you choose or copies it to your clipboard. A badge backup contains badge identifiers and unlock dates. You choose where to save that file. Restored badges sync when signed in. Other apps handle shared information under their own policies.</p>
       <h2>Keeping or removing data</h2>
-      <p>Progress stays on this device until replaced, cleared or removed by the system. To erase it, clear this site’s data in your browser. Remove exported files and device backups separately. Clearing data can permanently remove your progress.</p>
+      <p>Clearing this site’s browser data removes local copies, including guest and unsynced progress. Remove exports and device backups separately. Signing out or clearing site data leaves account records in the cloud. Never include an email address, password or reset link in a public support request.</p>
       <h2>Privacy questions</h2>
     </> : <>
       <p>For Morph Chain and Morph Grid. Use the question mark beside a game to try an example without spending a move.</p>
@@ -36,8 +37,11 @@ export default function Help({ privacy = false }: { privacy?: boolean }) {
       <p><b>Grid</b> · Tap or drag through neighboring letters. Trace back one tile to correct a path. Try a hint to see a playable word. Submit spends a move only for a valid, new word.</p>
       <h2>Daily progress</h2>
       <p>New puzzles arrive at midnight Eastern. Solve either Chain length to keep its streak. Finish all 15 Grid moves for the Grid streak. Practice and replays have no effect on daily scores, streaks or achievements.</p>
-      <h2>Switching devices</h2>
-      <p>Open Stats, then Back up or restore badges. Save your file before switching devices or clearing data. Restore adds missing badges. Your scores, streaks and unfinished puzzles stay on the original device.</p>
+      <h2>Accounts and syncing</h2>
+      <p>Open the player icon at the top and choose Create account. To keep existing guest records, leave the copy option selected. Your guest copy stays separate when you sign out. Already have an account? Choose Sign in with the same email on both devices. Use Forgot password if needed.</p>
+      <p>Wait for “Progress synced” before switching devices. If a connection drops, sign back in on the same device and tap Sync now. The first completed daily on your account is final. New words and moves sync as you play. Settings and practice are local.</p>
+      <h2>Badge backups</h2>
+      <p>Open Stats, then Back up or restore badges. Save your file before switching devices or clearing data. Restore adds missing badges. The backup file contains only your badges and their unlock dates.</p>
       <h2>Contact Morph Games</h2>
     </>}
     <p>Use the public GitHub tracker for general questions and bug reports. Posting requires a GitHub account. Please leave out personal details, private screenshots and backup files.</p>

@@ -138,7 +138,7 @@ export function BadgeFiles({ day, refresh }: { day: string; refresh: () => void 
   }
   return <details className="badge-files">
     <summary>Back up or restore badges <ChevronDown /></summary>
-    <p>Move earned badges from both games between devices. Restoring adds missing badges. Scores, streaks and puzzles stay on this device.</p>
+    <p>Move earned badges from both games between devices. Restoring adds missing badges. The file contains badges only. Sign in to sync daily puzzles and stats.</p>
     <div>
       <button className="subtle" onClick={download}><ArrowDownToLine /> Save file</button>
       <button className="subtle" onClick={() => file.current?.click()}><ArrowUpFromLine /> Restore</button>

@@ -2,8 +2,20 @@
 export class SeededRandom {
   private seed: number;
 
+  private readonly fullRange: boolean;
+
   constructor(seed: string) {
-    this.seed = this.hashString(seed);
+    // Give future starting boards a much larger state space. Keep the
+    // morph stream unchanged so existing 15-move saves resume exactly.
+    const date = seed.slice(0,10);
+    this.fullRange = date >= "2026-12-24" && /^\d{4}-\d{2}-\d{2}(?:-gen-\d+)?$/.test(seed);
+    if (this.fullRange) {
+      const day = Date.parse(date) / 86400000;
+      const attempt = Number(seed.split("-gen-")[1] ?? -1);
+      this.seed = (Math.imul(day, 2654435761) + Math.imul(attempt, 2246822519)) >>> 0;
+    } else {
+      this.seed = this.hashString(seed);
+    }
   }
 
   private hashString(str: string): number {
@@ -18,6 +30,10 @@ export class SeededRandom {
 
   // Generate next random number (0 to 1)
   next(): number {
+    if (this.fullRange) {
+      this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+      return this.seed / 4294967296;
+    }
     this.seed = (this.seed * 9301 + 49297) % 233280;
     return this.seed / 233280;
   }
@@ -37,7 +53,7 @@ export class SeededRandom {
   }
 
   restoreState(state: number): void {
-    if (Number.isInteger(state) && state >= 0 && state < 233280) {
+    if (Number.isInteger(state) && state >= 0 && state < (this.fullRange ? 4294967296 : 233280)) {
       this.seed = state;
     }
   }

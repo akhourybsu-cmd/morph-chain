@@ -279,3 +279,60 @@ body {
   .preferences > button { padding-block: 8px; }
   .volume-controls { padding-block: 3px 8px; }
 }
+
+/* Player accounts share the existing tool row and dialog geometry. */
+.mast .player-button {
+  padding-inline: 14px; border-radius: 24px; font-size: 15px;
+  border-color: var(--ink); color: var(--ink); background: var(--mint);
+}
+.mast .player-button.connected { background: var(--lilac); }
+.player-form, .player-form form, .player-form label { display: grid; gap: 14px; }
+.player-form { font-size: 15px; line-height: 1.4; }
+.player-form label { gap: 6px; font-weight: 700; font-size: 14px; }
+.player-form input:not([type=checkbox]) {
+  border-radius: 11px; border: 1.5px solid var(--muted); background: var(--paper);
+  color: var(--text); font: 550 16px "DM Sans", sans-serif; padding: 10px 12px; min-width: 0; width: 100%;
+}
+.player-form input:focus-visible { outline: 3px solid #467cf3; outline-offset: 1px; }
+.player-form .player-copy { display: flex; gap: 9px; font-weight: 550; align-items: start; }
+.player-copy input { width: 19px; height: 19px; margin: 0; flex-shrink: 0; accent-color: var(--text); }
+.player-password { position: relative; display: flex; align-items: center; }
+.player-form .player-password input:not([type=checkbox]) { padding-right: 46px; }
+.player-password button { height: 100%; width: 44px; display: grid; place-items: center; position: absolute; right: 0; }
+.player-form .player-link { text-decoration: underline; text-underline-offset: 3px; min-height: 32px; }
+.player-form .stats-help a { padding-top: 0; }
+.player-form .primary { min-height: 47px; }
+.player-id, .player-sync, .stats-player { display: flex; align-items: center; gap: 10px; }
+.player-id { overflow-wrap: anywhere; font-size: 17px; }
+.player-note, .player-sync, .stats-player { color: var(--ink); background: var(--tint); padding: 10px 13px; border-radius: 13px; }
+.player-sync { font-weight: 710; }
+.player-sync .tool { margin-left: auto; background: #fff9; border-color: var(--ink); width: 36px; height: 36px; min-width: 36px; }
+.player-error { color: var(--bad); font-weight: 650; }
+.player-summary { display: grid; grid-template-columns: repeat(3,1fr); text-align: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.player-summary b { display: block; font-size: 26px; color: var(--text); }
+.stats-player { width: 100%; margin: 12px 0 0; font-size: 13px; justify-content: center; gap: 6px; }
+.stats-player svg { width: 17px; height: 17px; }
+.stats-player + .stat-cells { margin: 12px 0 7px; }
+.stats-detail { display: flex; justify-content: space-evenly; gap: 6px; flex-wrap: wrap; margin-top: 9px;
+  padding: 7px 3px; font-size: 12px; font-weight: 670; text-align: center; background: var(--paper); border-radius: 10px; }
+@media (max-width: 760px), (max-height: 530px) {
+  .mast .player-button { padding: 0; }
+  .mast .player-button span { display: none; }
+}
+@media (max-width: 420px) {
+  .mast { padding-inline: max(3%, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  .tools { gap: 5px; }
+  .mast .logo { font-size: 21px; gap: 4px; }
+  .mast .back { margin-right: 0; width: 17px; }
+  .player-form, .player-form form { gap: 11px; }
+  .player-form .tabs button { font-size: 13px; padding-inline: 5px; }
+}
+@media (max-width: 380px) {
+  .mast:has(+ .arena) .logo { font-size: 0; }
+  .mast .logo { font-size: 18px; }
+  .mast .logo img { width: 27px; }
+  .tools { gap: 4px; }
+}
+@media (max-width: 330px) {
+  .mast .logo { font-size: 0; }
+}

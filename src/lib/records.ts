@@ -84,7 +84,7 @@ export function recordChain(p: ChainPuzzle, state: ChainRound, hadWorseMove: boo
     uniqueWordsUsed: ext.uniqueWordsUsed.length,
   });
   const awards = getNewChainAchievements(earned, getChainAchievements());
-  const result = { ...final, awards };
+  const result = { ...final, awards: [...new Set([...(state.awards ?? []), ...awards])] };
   saveStats(stats);
   saveGameState(result);
   if (awards.length) saveChainAchievements(awards, date);
@@ -92,16 +92,27 @@ export function recordChain(p: ChainPuzzle, state: ChainRound, hadWorseMove: boo
 }
 
 export function recordGrid(step: NonNullable<ReturnType<typeof advanceGrid>>) {
-  const { next, word, tiles, bonus, points } = step;
+  return recordGridBoard(step.next);
+}
+
+// One or more turns can arrive together when a device reconnects. Only
+// credit the suffix beyond the last saved turn, including partially played days.
+export function recordGridBoard<T extends import("./gridStorage").GridGameState>(next: T): T {
   const { dailySeed: dateSeed, moves } = next;
   if (!validDay(dateSeed)) return next;
   const facts = gridSnapshot(next, dateSeed);
   if (!facts || facts.won !== next.isWin) return next;
   const stored = loadGridGameState(dateSeed);
-  if (stored?.isEnded || stored?.moves >= moves) return next;
-  recordGridPlayStart(dateSeed);
-  recordGridSubmit(word, points.power > 0, tiles.filter(t => t.stabilized).length);
-  if (bonus.length) recordCascadeUpgrade(bonus.length);
+  if (stored?.isEnded || stored?.moves > moves) return next;
+  if (stored?.moves === moves) {
+    if ((next.hintsUsed ?? 0) > (stored.hintsUsed ?? 0)) saveGridGameState(next);
+    return next;
+  }
+  if (moves) recordGridPlayStart(dateSeed);
+  for (const word of next.submittedWords.slice(stored?.moves ?? 0)) {
+    recordGridSubmit(word.word, word.power > 0, word.freed ?? 0);
+    if (word.bonus) recordCascadeUpgrade(word.bonus);
+  }
   const { timeMs, topLevel, usedCorner, usedDiagonal, usedPowerTile, chargedWord, longestWord } = facts;
   if (next.isEnded) {
     if (next.rules === "colors") next.newBest = facts.score > loadGridStats().bestColorScore;
@@ -110,7 +121,7 @@ export function recordGrid(step: NonNullable<ReturnType<typeof advanceGrid>>) {
       rules: next.rules, hintsUsed: next.hintsUsed, layers: facts.layers, topLevel,
       usedCorner, usedDiagonal, usedPowerTile, chargedWord, longestWord,
     };
-    if (next.isWin) recordGridWin({ ...payload, score: facts.score });
+    if (next.isWin) recordGridWin({ ...payload, score: facts.score },next.submittedWords[moves-1]?.timestamp);
     else recordGridLoss({ ...payload, purpleCount: next.purpleCount });
   }
   // Word and tile feats count as soon as a daily move is accepted.
@@ -118,7 +129,7 @@ export function recordGrid(step: NonNullable<ReturnType<typeof advanceGrid>>) {
   const earned = checkGridAchievements(facts);
   const fresh = getNewGridAchievements(earned, getGridAchievements());
   const prior = Array.isArray(stored?.awards) ? stored.awards : [];
-  next.awards = [...new Set([...prior, ...fresh])];
+  next.awards = [...new Set([...prior, ...(next.awards ?? []), ...fresh])];
   if (fresh.length) saveGridAchievements(fresh, dateSeed);
   saveGridGameState(next);
   return next;
