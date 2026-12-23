@@ -22,6 +22,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [pwdSaving, setPwdSaving] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [showPwdForm, setShowPwdForm] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -41,6 +42,16 @@ export default function ProfilePage() {
   }, []);
 
   const user = session?.user;
+
+  // Avatars are private files: only their owner can open them, through a short-lived link
+  const avatarPath = profile?.avatar_path ?? null;
+  useEffect(() => {
+    if (!avatarPath) { setAvatarUrl(null); return; }
+    let active = true;
+    supabase.storage.from("avatars").createSignedUrl(avatarPath, 3600)
+      .then(({ data }) => { if (active) setAvatarUrl(data?.signedUrl ?? null); });
+    return () => { active = false; };
+  }, [avatarPath]);
 
   useEffect(() => {
     if (!user) return;
@@ -139,9 +150,6 @@ export default function ProfilePage() {
     }
   };
 
-  const avatarUrl = profile?.avatar_path
-    ? supabase.storage.from("avatars").getPublicUrl(profile.avatar_path).data.publicUrl
-    : null;
 
   // Unauthenticated view
   if (!user) {

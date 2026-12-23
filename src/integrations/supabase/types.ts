@@ -1894,6 +1894,13 @@ export type Database = {
         Returns: boolean
       }
       expire_match: { Args: { p_match_id: string }; Returns: boolean }
+      find_profile_by_friend_code: {
+        Args: { p_code: string }
+        Returns: {
+          display_name: string
+          user_id: string
+        }[]
+      }
       get_arcade_daily_leaderboard: {
         Args: { p_date: string; p_limit?: number }
         Returns: {
@@ -1960,6 +1967,10 @@ export type Database = {
           nickname: string
           score: number
         }[]
+      }
+      morphcode_join_queue: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       recalculate_measured_category_usage: {
         Args: Record<PropertyKey, never>

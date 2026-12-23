@@ -43,11 +43,9 @@ export async function sendFriendRequest(friendCode: string): Promise<{ success: 
   if (!user) return { success: false, error: 'Not logged in' };
 
   // Look up the user by friend code
-  const { data: target } = await supabase
-    .from('user_profiles')
-    .select('user_id, display_name')
-    .eq('friend_code', friendCode.toUpperCase())
-    .single();
+  const { data: matches } = await supabase
+    .rpc('find_profile_by_friend_code', { p_code: friendCode });
+  const target = matches?.[0];
 
   if (!target) return { success: false, error: 'Friend code not found' };
   if (target.user_id === user.id) return { success: false, error: "That's your own code!" };

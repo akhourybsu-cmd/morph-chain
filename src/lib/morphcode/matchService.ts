@@ -193,36 +193,8 @@ export async function joinQueue(): Promise<void> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return;
 
-  const { data: waiting } = await supabase
-    .from('morphcode_matchmaking')
-    .select('id, user_id')
-    .neq('user_id', user.id)
-    .order('joined_at', { ascending: true })
-    .limit(1)
-    .single();
-
-  if (waiting) {
-    await supabase.from('morphcode_matchmaking').delete().eq('id', waiting.id);
-    const inviteCode = generateInviteCode();
-    const firstGuesser = Math.random() < 0.5 ? waiting.user_id : user.id;
-
-    const { data: match } = await supabase
-      .from('morphcode_matches')
-      .insert({
-        player_a: waiting.user_id, player_b: user.id,
-        status: 'setup', current_round: 1, invite_code: inviteCode,
-      })
-      .select('id')
-      .single();
-
-    if (match) {
-      await supabase.from('morphcode_rounds').insert({
-        match_id: match.id, round_number: 1, first_guesser: firstGuesser, status: 'setup',
-      });
-    }
-  } else {
-    await supabase.from('morphcode_matchmaking').upsert({ user_id: user.id, timer_mode: 'live' });
-  }
+  // Pairing runs on the backend so players never see who else is waiting
+  await supabase.rpc('morphcode_join_queue');
 }
 
 export async function leaveQueue(): Promise<void> {
