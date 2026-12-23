@@ -1,4 +1,4 @@
-import { gridSnapshot } from "./grid/snapshot";
+import { gridLimit, gridSnapshot } from "./grid/snapshot";
 import { COLOR_MOVES, colorMedal, type GridRules } from "./grid/colors";
 import { localData } from "./localData";
 // Grid-specific storage for stats and leaderboard
@@ -522,11 +522,11 @@ export const loadGridGameState = (dateSeed: string): GridGameState | null => {
     const saved = localData.getItem(`${GRID_GAME_STATE_KEY}_${dateSeed}`);
     if (saved) {
       const state: GridGameState = JSON.parse(saved);
-      if (state?.rules !== "colors") return state;
       // Give the game picker, cross-tab checks and replay the same result as the board.
       const facts = gridSnapshot(state, dateSeed);
       if (!facts) return null;
-      return { ...state, score: facts.score, layers: facts.layers, isEnded: facts.won, isWin: facts.won };
+      return { ...state, rules: facts.rules, score: facts.score, layers: facts.layers,
+        isEnded: facts.won || facts.moves === gridLimit(facts.rules), isWin: facts.won };
     }
   } catch (e) {
     console.error('Error loading Grid game state:', e);

@@ -7,7 +7,7 @@ import {
   Medal, Moon, Mountain, Repeat2, Shield, Sparkles, Star, Sunrise, Swords, Target, Timer, Trophy, Undo2, Zap,
   type LucideIcon,
 } from "lucide-react";
-import { badgeBackup, badgeList, backupLimit, catalogs, collection, earlierBadges, importBadges } from "@/lib/collection";
+import { activeAwards, badgeBackup, badgeList, backupLimit, catalogs, collection, earlierBadges, importBadges } from "@/lib/collection";
 import { chainGoals } from "@/lib/chainAchievements";
 import { gridTargets } from "@/lib/gridAchievements";
 import { COLOR_MOVES } from "@/lib/grid/colors";
@@ -152,10 +152,11 @@ export function BadgeFiles({ day, refresh }: { day: string; refresh: () => void 
 }
 
 const highlights = ["grid_platinum", "three_layers", "grid_solo", "grid_century", "supercharged",
-  "double_perfect", "hard_mode_perfect", "perfect_grid", "perfect_solve", "double_swap", "unassisted",
-  "hard_mode_both", "week_warrior", "both_lengths", "monster_chain", "clutch_victory", "first_grid_win", "first_win"];
+  "double_perfect", "hard_mode_perfect", "perfect_solve", "double_swap", "unassisted",
+  "hard_mode_both", "week_warrior", "both_lengths", "monster_chain", "first_grid_win", "first_win"];
 
-export function MoveBadges({ ids }: { ids: string[] }) {
+export function MoveBadges({ ids: awards }: { ids: string[] }) {
+  const ids = activeAwards("grid", awards);
   const lead = highlights.find(id => ids.includes(id)) ?? ids[0];
   if (!catalogs.grid[lead]) return null;
   return <small className="move-badge"><Award /> Unlocked {catalogs.grid[lead].title}
@@ -164,8 +165,7 @@ export function MoveBadges({ ids }: { ids: string[] }) {
 
 export function RoundBadges({ game, awards, fresh }: { game: AwardGame; awards?: string[]; fresh: boolean }) {
   const catalog = catalogs[game];
-  const ids = [...new Set(Array.isArray(awards) ? awards : [])]
-    .filter(id => typeof id === "string" && Object.prototype.hasOwnProperty.call(catalog, id));
+  const ids = activeAwards(game, awards);
   if (!ids.length) return null;
   const lead = highlights.find(id => ids.includes(id)) ?? ids[0];
   const others = ids.filter(id => id !== lead);

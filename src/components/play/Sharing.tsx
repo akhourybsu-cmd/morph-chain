@@ -279,7 +279,7 @@ export function Milestone({
 export function Duo({ day }: { day: string }) {
   const c = loadGameState(4),
     g = loadGridGameState(day);
-  if (c?.date !== day || !c.won || !g?.isWin) return null;
+  if (c?.date !== day || !c.won || !g?.isWin || g.rules !== "colors") return null;
   return (
     <Milestone
       name="Daily Duo"
@@ -347,7 +347,7 @@ export function ResultShare({ info, share }: { info: ResultData; share: string }
     name,
     kicker: challenge
       ? (past ? "ARCHIVE" : "DAILY") + "  ·  #" + edition(day) + (chain ? "  ·  " + board + "L" : "")
-      : "PRACTICE",
+      : daily ? "EARLIER RULES" : "PRACTICE",
     headline: chain ? (won ? score + (score === 1 ? " move" : " moves") : "Out of moves") : score + " points",
     detail: chain
       ? lines[lines.length - 2].split(" · ").slice(1).join(" · ") + (hard ? " · Hard" : "")
@@ -376,7 +376,7 @@ export function ResultShare({ info, share }: { info: ResultData; share: string }
           <Download />
           Result card
         </button>
-        {daily && (
+        {daily && challenge && (
           <Link className="subtle" to="/friends">
             <Users />
             Friends

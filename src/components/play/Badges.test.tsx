@@ -54,6 +54,15 @@ describe("Badge displays", () => {
     expect(grid).not.toContain("Perfect Grid, earned");
   });
 
+  it("never advertises retired rules when reopening a saved result", () => {
+    const old = ["perfect_grid", "word_hunter"];
+    expect(renderToStaticMarkup(<MoveBadges ids={old} />)).toBe("");
+    const html = renderToStaticMarkup(<RoundBadges game="grid" awards={[...old, "grid_solo"]} fresh={false} />);
+    expect(html).toContain("Freehand");
+    expect(html).not.toMatch(/Perfect Grid|Word Hunter|more/);
+    expect(renderToStaticMarkup(<RoundBadges game="chain" awards={["triple_threat"]} fresh />)).toBe("");
+  });
+
   it("announces one move once, even when it earns multiple badges", () => {
     expect(renderToStaticMarkup(<MoveBadges ids={[]} />)).toBe("");
     expect(renderToStaticMarkup(<MoveBadges ids={["power_player", "supercharged"]} />))

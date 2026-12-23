@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowRight, BellPlus, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Lesson } from "@/components/play/Lesson";
@@ -16,7 +16,9 @@ import { pages } from "@/lib/searchPages";
 const boardNames: Record<Board, string> = { "4": "Daily Chain", "5": "Five-letter bonus", grid: "Morph Grid" };
 
 function Archive({ today }: { today: string }) {
-  const [day, setDay] = useState(getYesterday(today));
+  const requested = new URLSearchParams(useLocation().search).get("day");
+  const [day, setDay] = useState(validDay(requested) && requested >= launch && requested < today
+    ? requested : getYesterday(today));
   const valid = validDay(day) && day >= launch && day < today;
   const move = (diff: number) => setDay(new Date(Date.parse(day) + diff * 86400000).toISOString().slice(0, 10));
   return (
@@ -243,6 +245,14 @@ function Week({ day }: { day: string }) {
 }
 
 export function Reminder() {
+  const { hash, key } = useLocation();
+  const controls = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (hash !== "#reminder" || !controls.current) return;
+    controls.current.open = true;
+    controls.current.scrollIntoView({ block: "center" });
+    controls.current.querySelector("summary")?.focus({ preventScroll: true });
+  }, [hash, key]);
   const [time, setTime] = useState("08:00");
   function save() {
     const date = new Date();
@@ -285,7 +295,7 @@ export function Reminder() {
     download(new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" }), "Morph-Games.ics");
   }
   return (
-    <details className="milestone">
+    <details className="milestone" id="reminder" ref={controls}>
       <summary>
         <BellPlus />
         Daily reminder

@@ -102,6 +102,27 @@ function play(date: string, hintsUsed = 0) {
 }
 
 describe("Color daily progress", () => {
+  it("ignores a broken legacy daily instead of locking the current board", () => {
+    const key = "morphGrid_gameState_" + day;
+    const damaged = { dailySeed: day, moves: 8, isEnded: true, submittedWords: [] };
+    localStorage.setItem(key, JSON.stringify(damaged));
+    expect(loadGridGameState(day)).toBeNull();
+    const round = openGrid(day, loadGridGameState(day));
+    const after = recordGrid(advanceGrid(round, round.route)!);
+    expect(loadGridGameState(day)).toMatchObject({ moves: 1, score: after.score, rules: "colors" });
+  });
+
+  it("rechecks stale finish flags on an older board without losing its score", () => {
+    const start = openGrid(day, null, 3, "classic");
+    const first = advanceGrid(start, start.route)!.next;
+    localStorage.setItem("morphGrid_gameState_" + day, JSON.stringify({
+      ...first, rules: undefined, isEnded: true, isWin: true,
+    }));
+    expect(loadGridGameState(day)).toMatchObject({
+      moves: 1, isEnded: false, isWin: false, rules: "classic", score: first.score,
+    });
+  });
+
   it("keeps old boards and their original finish condition, including on reload", () => {
     const classic = openGrid(day, null, 3, "classic");
     const first = advanceGrid(classic, classic.route)!.next;

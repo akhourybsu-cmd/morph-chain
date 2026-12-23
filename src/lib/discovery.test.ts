@@ -42,6 +42,14 @@ describe("Puzzle invitations", () => {
       parseRound(new URLSearchParams({ day: "2026-11-23", mode: "practice", beat: "12" }), today, "4").target,
     ).toBeUndefined();
   });
+  it("rejects Grid scores outside a 15-move game without changing the selected date", () => {
+    for (const score of [1, 59, 566, 1000]) {
+      const parsed = parseRound(query(datedPath("grid", today, score)), "2026-12-24", "grid");
+      expect(parsed).toMatchObject({ day: today, past: true, target: undefined });
+    }
+    expect(parseRound(query(datedPath("grid", today, 60)),today,"grid").target).toBe(60);
+  });
+
   it("compares lower Chain counts and higher Grid scores, sharing ties", () => {
     expect(compareScore("5", 4, 3)).toContain("beat");
     expect(compareScore("grid", 104, 103)).toContain("led");

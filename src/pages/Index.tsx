@@ -1,8 +1,8 @@
 import { playerKey } from "@/lib/localData";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
-  ArrowRight, Check, ChevronRight, CircleHelp, Delete, Eye, Flag, Gem, Lightbulb,
+  ArrowRight, CalendarDays, Check, ChevronRight, CircleHelp, Delete, Eye, Flag, Gem, Lightbulb,
   Link2, RotateCcw, Shuffle, Undo2, Zap,
 } from "lucide-react";
 import { NextDaily, Result, type PlayProps } from "@/components/play/Club";
@@ -71,11 +71,13 @@ function startRound(length: ChainLength, practice: boolean, day: string, replay:
   return { puzzle, state, prior };
 }
 
-function ChainBoard({ length, day, number, past, requestedHard, friend, practice, replay, switchTo, shuffle, help, sound }: PlayProps & {
+function ChainBoard({ length, day, number, past, requestedHard, friend: suppliedTarget, practice, replay, switchTo, shuffle, help, sound }: PlayProps & {
   length: ChainLength; past:boolean; requestedHard:boolean; friend?:number; practice: boolean; replay: boolean; switchTo: (length: ChainLength, practice: boolean) => void;
   shuffle: (index: number, repeat?: boolean) => void;
 }) {
   const [{ puzzle, state, prior }] = useState(() => startRound(length, practice, day, replay,past,requestedHard));
+  const friend = suppliedTarget && suppliedTarget <= puzzle.maxMoves && suppliedTarget >= diamondTarget(puzzle, requestedHard)
+    ? suppliedTarget : undefined;
   const practiceSlot=past ? "morph.archive.chain."+length : practiceKey(length,replay);
   useEffect(() => {
     if (practice) saveLocal(practiceSlot, state);
@@ -244,7 +246,8 @@ function ChainBoard({ length, day, number, past, requestedHard, friend, practice
     <span className="game-stamp"><Link2 /></span>
     <h1>Morph Chain</h1>
     <span>{past ? "Archive #"+number : replay ? "Replay" : practice ? "Practice" : "#" + number}</span>
-    {practice && <button className="tool" aria-label="New practice puzzle" onClick={newPractice}><Shuffle /></button>}
+    {past && <Link className="tool" to={"/archive?day=" + day} aria-label="Choose archive date"><CalendarDays /></Link>}
+    {practice && !past && <button className="tool" aria-label="New practice puzzle" onClick={newPractice}><Shuffle /></button>}
     <button className="tool" aria-label="How to play" onClick={() => help("chain")}><CircleHelp /></button>
   </div>;
   if (prior) return <main className={"arena chain chain-arena" + (length === 5 ? " bonus" : "")}>
@@ -353,7 +356,7 @@ function ChainBoard({ length, day, number, past, requestedHard, friend, practice
       {past && <button className="primary" onClick={()=>switchTo(length,false)}>Play today’s Chain</button>}
       {practice && !past && <button className="primary" onClick={newPractice}><Shuffle /> New practice puzzle</button>}
       <button className="subtle replay-button" onClick={() => shuffle(puzzle.puzzleIndex, true)}>
-        <RotateCcw /><span>{practice ? "Play again" : "Replay in practice"}
+        <RotateCcw /><span>{past ? "Replay this board" : practice ? "Play again" : "Replay in practice"}
           {!practice && challenge && <small>{challenge}</small>}</span>
       </button>
     </Result>}

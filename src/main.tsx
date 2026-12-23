@@ -10,7 +10,7 @@ import "./finish.css";
 import "./discover.css";
 import { pages } from "./lib/searchPages";
 
-const path = location.pathname.replace(/(?:\/index)?\.html$/, "") || "/";
+const path = location.pathname.toLowerCase().replace(/(?:\/index)?\.html$/, "").replace(/\/+$/, "") || "/";
 if (path !== location.pathname && Object.prototype.hasOwnProperty.call(pages, path)) {
   history.replaceState(history.state, "", path + location.search + location.hash);
 }

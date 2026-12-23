@@ -48,7 +48,7 @@ export default function PreferencesPanel({ values, toggle, volume, onVolume, clo
       ? "Changes may only last in this tab. Back up badges in Stats before leaving."
       : "Saved in this browser for both games."}</p>
     <div className="stats-help">
-      <Link to="/week" onClick={close}>Daily reminder</Link>
+      <Link to="/week#reminder" onClick={close}>Daily reminder</Link>
       <Link to="/support" onClick={close}>Help & support</Link>
       <Link to="/privacy" onClick={close}>Privacy policy</Link>
     </div>

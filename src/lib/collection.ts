@@ -9,6 +9,13 @@ import { loadGridGameState, loadGridStats, type GridResult } from "./gridStorage
 export const catalogs = { chain: CHAIN_ACHIEVEMENTS, grid: GRID_ACHIEVEMENTS };
 const retired = new Set(["position_specialist", "triple_threat", ...classicBadges]);
 
+// Keep retired badges in backups and in the historical shelf only.
+export function activeAwards(game: AwardGame, awards?: string[]) {
+  const ids = new Set<string>(Array.isArray(awards) ? awards : []);
+  return [...ids].filter(id => typeof id === "string" && !retired.has(id) &&
+    Object.prototype.hasOwnProperty.call(catalogs[game], id));
+}
+
 export function collection(game: AwardGame) {
   return readBook(game, catalogs[game]);
 }

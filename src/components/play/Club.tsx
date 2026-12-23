@@ -1,7 +1,7 @@
 import { Milestone, ResultShare, type ResultData } from "./Sharing";
 import { localData } from "@/lib/localData";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, ArrowRight, CalendarDays, Check, CircleHelp, Flame, Grid2X2,
   Link2, Medal, Moon, UserRound, Cloud, CloudOff, Settings, Shuffle, Star, Sun, Trophy, Volume2, VolumeX, X,
@@ -162,12 +162,11 @@ export function Stats({ day, close, account, player }: {
         <span>{g.totalPowerUses} lightning</span></>}
     </div>
     {!chain && <>
-      <h3 className="badge-head">Lifetime medals <span>Color best · {g.bestColorScore || "—"}</span></h3>
+      <h3 className="badge-head">Lifetime medals <span>Best score · {g.bestColorScore || "—"}</span></h3>
       <div className="medal-track">
         {(["platinum", "gold", "silver", "bronze"] as const).map(key =>
           <div key={key}><Medal />{MEDAL_CONFIGS[key].label}<b>{g.medals[key]}</b></div>)}
       </div>
-      {!!g.bestMoves && <p className="muted breakdown">Classic best · {g.bestMoves} moves · {g.bestScore} pts</p>}
     </>}
     <div className="stats-tools"><Link to="/week" onClick={close}>My week</Link><Link to="/friends" onClick={close}>Friend leaderboard</Link></div>
     {streak>0 && <Milestone name={chain?"Morph Chain":"Morph Grid"} headline={streak+" day streak"} detail="One puzzle at a time." link={game} label="Share streak" kind="streak"/>}
@@ -181,11 +180,12 @@ export function Stats({ day, close, account, player }: {
   </Modal>;
 }
 
-export function RoundTitle({ game, number, archive, practice, change, newRound, help }: {
-  game: Game; number: number; archive?: boolean; practice: boolean; change: (value: boolean) => void;
+export function RoundTitle({ game, number, archiveDay, practice, change, newRound, help }: {
+  game: Game; number: number; archiveDay?: string; practice: boolean; change: (value: boolean) => void;
   newRound: () => void; help: () => void;
 }) {
   const chain = game === "chain";
+  const navigate = useNavigate();
   return <div className="round-title">
     <div className="game-name">
       <span className="game-stamp">{chain ? <Link2 /> : <Grid2X2 />}</span>
@@ -194,10 +194,11 @@ export function RoundTitle({ game, number, archive, practice, change, newRound, 
     </div>
     <div className="mode-row">
       <div className="tabs">
-        <button aria-pressed={!practice} onClick={() => change(false)}><CalendarDays /> {archive ? "Today" : "Daily #"+number}</button>
-        <button aria-pressed={practice} onClick={() => !archive && change(true)}>{archive ? "Archive #"+number : "Practice"}</button>
+        <button aria-pressed={!practice} onClick={() => change(false)}><CalendarDays /> {archiveDay ? "Today" : "Daily #"+number}</button>
+        <button aria-pressed={practice} onClick={() => archiveDay ? navigate("/archive?day=" + archiveDay) : change(true)}>
+          {archiveDay ? "Archive #" + number : "Practice"}</button>
       </div>
-      {practice && <button className="tool" onClick={newRound} aria-label="New practice puzzle"><Shuffle /></button>}
+      {practice && !archiveDay && <button className="tool" onClick={newRound} aria-label="New practice puzzle"><Shuffle /></button>}
     </div>
   </div>;
 }

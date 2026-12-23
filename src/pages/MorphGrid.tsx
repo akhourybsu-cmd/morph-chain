@@ -73,7 +73,9 @@ function GridBoard({ day, number, past, friend, sound, help, practice, change, s
   const [personalBest, setPersonalBest] = useState(() => loadGridStats().bestColorScore);
   const [classicHelp, setClassicHelp] = useState(false);
   const [round, setRound] = useState(() => {
-    const saved = practice ? readLocal<GridGameState>(key) : loadGridGameState(day);
+    // Only a daily already in progress may finish under its original rules.
+    const stored = practice ? readLocal<GridGameState>(key) : loadGridGameState(day);
+    const saved = stored?.rules === "colors" || (!practice && (stored?.moves || stored?.hintsUsed)) ? stored : null;
     return openGrid(practice && !replay && !past ? saved?.dailySeed ?? newSeed() : day, saved);
   });
   const [clock] = useState(() => roundClock(round, round.moves, practice ? undefined : { day, board: "grid" }));
@@ -251,7 +253,7 @@ function GridBoard({ day, number, past, friend, sound, help, practice, change, s
 
   const details = <>
     {colors && <div className="color-target">
-      <Medal /><b>{isEnded ? medal + (practice ? " · Practice" : " earned") :
+      <Medal /><b>{isEnded ? medal + (past ? " · Archive" : practice ? " · Practice" : " earned") :
         target ? (medalScores[target] - score) + " to " + MEDAL_CONFIGS[target].label : "Finish for Platinum!"}</b>
       <span>{replay ? "Daily " + dailyScore : personalBest ? "Best " + personalBest : limit + " moves"}</span>
     </div>}
@@ -291,7 +293,7 @@ function GridBoard({ day, number, past, friend, sound, help, practice, change, s
   </>;
 
   return <main className="arena grid">
-    <RoundTitle archive={past} game="grid" number={number} practice={practice} change={change} newRound={shuffle} help={() => colors ? help("grid") : setClassicHelp(true)} />
+    <RoundTitle archiveDay={past ? day : undefined} game="grid" number={number} practice={practice} change={change} newRound={shuffle} help={() => colors ? help("grid") : setClassicHelp(true)} />
     <div className="play-area">
       <section className="board grid-board" aria-label="Grid board">
         <div className="meter">
@@ -402,7 +404,7 @@ function GridBoard({ day, number, past, friend, sound, help, practice, change, s
     {result && <Result game="grid" won={isWin} title={isWin ? medal + " grid!" : "Out of moves"}
       summary={(colors ? score + " points · " + layerText : purpleCount + "/25 tiles maxed · " + moves + " moves · " + score + " points") +
         (past ? " · Archive" : practice ? " · Practice" : "")}
-      info={{day,board:"grid",daily:!practice,past,score,won:isWin,target:friend,standard:colors}} share={share} awards={practice ? [] : round.awards} fresh={fresh} close={() => { setResult(false); setFresh(false); }}>
+      info={{day,board:"grid",daily:!practice,past,score,won:isWin,target:colors ? friend : undefined,standard:colors}} share={share} awards={practice ? [] : round.awards} fresh={fresh} close={() => { setResult(false); setFresh(false); }}>
       {colors && <div className="color-recap" aria-label="Score breakdown">
         <b>{score - layers * LAYER_BONUS} color steps</b> + <b>{layers * LAYER_BONUS} layer points</b>
       </div>}
@@ -416,7 +418,7 @@ function GridBoard({ day, number, past, friend, sound, help, practice, change, s
         <RotateCcw /> Beat {replay ? dailyScore : score} in practice
       </button>}
       {!practice && <NextDaily day={day} current="grid" won={isWin} />}
-      <button className={practice ? "primary" : "subtle"} onClick={shuffle}><RotateCcw /> New practice board</button>
+      {!past && <button className={practice ? "primary" : "subtle"} onClick={shuffle}><RotateCcw /> New practice board</button>}
     </Result>}
   </main>;
 }

@@ -1,6 +1,7 @@
 import { validDay } from "./awardStore";
 import { getDailySequenceNumber } from "./dateUtils";
 
+import { COLOR_MOVES, LAYER_BONUS } from "./grid/colors";
 import { origin } from "./searchPages";
 export const publicSite = origin;
 export const supportIssues = "https://github.com/akhourybsu-cmd/morph-chain/issues";
@@ -32,8 +33,12 @@ export function parseRound(params: URLSearchParams, today: string, board: Board)
   const day = dated ? raw : today;
   const score = params.get("beat");
   const value = Number(score);
-  const target =
-    dated && /^[1-9]\d{0,3}$/.test(score ?? "") && value <= (board === "grid" ? 1000 : 20) ? value : undefined;
+  // Each word needs four tiles. A turn can advance all 25 tiles plus at most two lightning steps.
+  const maxSteps = COLOR_MOVES * (25 + 2);
+  const possible = board === "grid"
+    ? value >= COLOR_MOVES * 4 && value <= maxSteps + Math.floor(maxSteps / 25) * LAYER_BONUS
+    : value <= 20; // The Chain board also checks the actual route and move limit.
+  const target = dated && /^[1-9]\d{0,3}$/.test(score ?? "") && possible ? value : undefined;
   return { day, past: day < today, target, hard: dated && board !== "grid" && params.get("hard") === "1" };
 }
 
