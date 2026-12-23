@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, CircleHelp, Clock3, Play, Star, Trophy, Users, Share2, History, BookOpen } from "lucide-react";
 import { nextResetTime } from "@/lib/dateUtils";
-import { Duo } from "@/components/play/Sharing";
 import { CoverArt } from "@/components/play/CoverArt";
 import type { Game, PlayProps } from "@/components/play/Club";
 import { loadGameState } from "@/lib/storage";
 import { loadGridGameState } from "@/lib/gridStorage";
+
+const Duo = lazy(() => import("@/components/play/Sharing").then(module => ({ default: module.Duo })));
 
 function ResetClock({ day }: { day: string }) {
   const [now, setNow] = useState(Date.now);
@@ -84,7 +85,7 @@ export default function GameSelector({ day, number, help }: PlayProps) {
       </div>
       <ResetClock day={day} />
     </div>
-    {count===2 && <Duo day={day}/>}
+    {count===2 && <Suspense fallback={null}><Duo day={day}/></Suspense>}
     <nav className="discovery-links" aria-label="Explore Morph Games">
       <Link to="/archive"><History/>Archive</Link>
       <Link to="/friends"><Users/>Friends</Link>

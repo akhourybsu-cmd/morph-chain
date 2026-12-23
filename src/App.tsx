@@ -3,14 +3,18 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { PageMeta } from "./components/play/PageMeta";
 import { PageMargins } from "./components/play/Artwork";
 import { syncText, currentAccount, subscribeAccount, startAccounts, dismissRecovery, refreshPlayer, type Mode } from "./lib/player/account";
-import AccountPanel from "./components/play/AccountPanel";
 import GameSelector from "./pages/GameSelector";
 import { getDailySequenceNumber, getEasternDateString, nextResetTime } from "./lib/dateUtils";
 import { preferences, isPreference, changePreference, effectsVolume, saveVolume, type Preference } from "./lib/preferences";
 import { preloadEffects, setEffectsEnabled, setEffectsVolume } from "./lib/gameAudio";
-import PreferencesPanel from "./components/play/PreferencesPanel";
-import Help from "./pages/Privacy";
-import { Header, Rules, Stats } from "./components/play/Club";
+import { Header } from "./components/play/Header";
+import { ProgressGate } from "./components/play/ProgressGate";
+
+const AccountPanel = lazy(() => import("./components/play/AccountPanel"));
+const PreferencesPanel = lazy(() => import("./components/play/PreferencesPanel"));
+const Help = lazy(() => import("./pages/Privacy"));
+const Rules = lazy(() => import("./components/play/Club").then(module => ({ default: module.Rules })));
+const Stats = lazy(() => import("./components/play/Club").then(module => ({ default: module.Stats })));
 
 const Discover=lazy(()=>import("./pages/Discover"));
 const SharePuzzle=lazy(()=>import("./pages/SharePuzzle"));
@@ -80,7 +84,7 @@ function App() {
         onSound={() => toggle("sound")} onStats={openStats} onAccount={openPlayer}
         signedIn={!!account.user} waiting={account.status==="waiting"} />
       <Suspense fallback={<div className="loading" role="status">Setting up your puzzle…</div>}>
-        {account.restoring ? <div className="loading" role="status">Restoring your games…</div> :
+        <ProgressGate restoring={account.restoring}>
         <Routes key={account.version}>
           <Route path="/" element={<GameSelector {...props} />} />
           <Route path="/chain" element={<Chain key={day} {...props} />} />
@@ -93,8 +97,10 @@ function App() {
           <Route path="/support" element={<Help />} />
           <Route path="/privacy" element={<Help privacy />} />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>}
+        </Routes>
+        </ProgressGate>
       </Suspense>
+      <Suspense fallback={<div className="loading" role="status">Opening panel…</div>}>
       {panel === "settings" && <PreferencesPanel values={values} toggle={toggle} volume={volume}
         onVolume={v => setVolume(saveVolume(v))} close={() => setPanel(null)} />}
       {panel === "stats" && <Stats day={day} close={() => setPanel(null)} account={openPlayer}
@@ -103,6 +109,7 @@ function App() {
         <AccountPanel key={panel} account={account} initial={panel} day={day}
           close={() => { dismissRecovery(); setPanel(null); }} stats={() => { dismissRecovery(); openStats(); }} />}
       {(panel === "chain" || panel === "grid") && <Rules game={panel} close={() => setPanel(null)} />}
+      </Suspense>
     </BrowserRouter>
   );
 }
