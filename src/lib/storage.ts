@@ -48,6 +48,8 @@ export interface GameState {
   baseline?: number;
   maxMoves?: number;
   hadWorseMove?: boolean;
+  clockStarted?: boolean;
+  modeLocked?: boolean;
   startTime?: number;
   hintsUsed?: number;
   hintedAt?: string;
@@ -174,6 +176,8 @@ export const loadSettings = (): GameSettings => {
     const parsed = JSON.parse(stored);
     return {
       ...parsed,
+      hardMode: parsed.hardMode === true,
+      colorblindMode: parsed.colorblindMode === true,
       backgroundTheme: parsed.backgroundTheme || "midnight",
       useOnScreenKeyboard: parsed.useOnScreenKeyboard ?? false,
     };

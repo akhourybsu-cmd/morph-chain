@@ -2,11 +2,16 @@
 // Keep unsaved keys in this tab so switching games still works.
 const temporary = new Map<string, string | null>();
 
+let readBlocked = false;
+
 export const localData = {
   getItem(key: string) {
     if (temporary.has(key)) return temporary.get(key);
-    try { return localStorage.getItem(key); }
-    catch { return null; }
+    try {
+      const item = localStorage.getItem(key);
+      readBlocked = false;
+      return item;
+    } catch { readBlocked = true; return null; }
   },
   setItem(key: string, value: string) {
     try {
@@ -20,5 +25,5 @@ export const localData = {
       temporary.delete(key);
     } catch { temporary.set(key, null); }
   },
-  isTemporary: () => temporary.size > 0,
+  isTemporary: () => readBlocked || temporary.size > 0,
 };

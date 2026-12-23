@@ -1,26 +1,7 @@
-// Web Audio API sound manager for Morph Grid
-let audioContext: AudioContext | null = null;
+import { connectEffect, getAudioContext } from "../gameAudio";
 
 // Pentatonic scale notes for tile selection (C4 to A4)
 const PENTATONIC_FREQUENCIES = [261.63, 293.66, 329.63, 392.00, 440.00];
-
-const getAudioContext = (): AudioContext | null => {
-  if (!audioContext) {
-    try {
-      audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    } catch (e) {
-      console.warn('Web Audio API not supported');
-      return null;
-    }
-  }
-  
-  // Resume if suspended (required by browsers after user interaction)
-  if (audioContext.state === 'suspended') {
-    audioContext.resume();
-  }
-  
-  return audioContext;
-};
 
 // Create an oscillator with envelope
 const playTone = (
@@ -47,7 +28,7 @@ const playTone = (
   gainNode.gain.linearRampToValueAtTime(0, ctx.currentTime + duration);
 
   oscillator.connect(gainNode);
-  gainNode.connect(ctx.destination);
+  connectEffect(gainNode);
 
   oscillator.start(ctx.currentTime);
   oscillator.stop(ctx.currentTime + duration);
@@ -76,7 +57,7 @@ export const playBacktrack = () => {
   gainNode.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.08);
 
   oscillator.connect(gainNode);
-  gainNode.connect(ctx.destination);
+  connectEffect(gainNode);
 
   oscillator.start(ctx.currentTime);
   oscillator.stop(ctx.currentTime + 0.08);
@@ -98,7 +79,7 @@ export const playInvalidMove = () => {
   gainNode.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.1);
 
   oscillator.connect(gainNode);
-  gainNode.connect(ctx.destination);
+  connectEffect(gainNode);
 
   oscillator.start(ctx.currentTime);
   oscillator.stop(ctx.currentTime + 0.1);
@@ -133,7 +114,7 @@ export const playWordSubmit = (wordLength: number) => {
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + config.duration);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      connectEffect(gain);
 
       osc.start(ctx.currentTime);
       osc.stop(ctx.currentTime + config.duration);
@@ -164,7 +145,7 @@ export const playTileUpgrade = (fromTier: 'orange' | 'blue' = 'orange') => {
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      connectEffect(gain);
 
       osc.start(ctx.currentTime);
       osc.stop(ctx.currentTime + 0.12);

@@ -8,9 +8,12 @@ import { colorMedal, colorMove, colorProgress, LAYER_BONUS, medalOrder, medalSco
 import { loadDictionary, isDictionaryLoaded } from "@/lib/grid/dictionary";
 import { playBacktrack, playInvalidMove, playTileSelect, playWordSubmit } from "@/lib/grid/audioManager";
 import { playWin, playLose } from "@/lib/chain/audioManager";
-import { adjacent, advanceGrid, gridLimit, gridError, openGrid, wordOn, type GridRound } from "@/lib/grid/round";
+import { shareUrl } from "@/lib/links";
+import { crossedTiles, traceTile, type GridPoint } from "@/lib/grid/trace";
+import { advanceGrid, gridLimit, gridError, openGrid, wordOn, type GridRound } from "@/lib/grid/round";
 import { loadGridGameState, loadGridStats, saveGridGameState, type GridGameState } from "@/lib/gridStorage";
 import { getMedalForMoves, MEDAL_CONFIGS } from "@/lib/gridAchievements";
+import { roundClock } from "@/lib/roundClock";
 import { readLocal, recordGrid, saveLocal } from "@/lib/records";
 
 const replayKey = "morph.replay.grid";
@@ -68,6 +71,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
     const saved = practice ? readLocal<GridGameState>(key) : loadGridGameState(day);
     return openGrid(practice && !replay ? saved?.dailySeed ?? newSeed() : day, saved);
   });
+  const [clock] = useState(() => roundClock(round, round.moves, practice ? undefined : { day, board: "grid" }));
   const [result, setResult] = useState(round.isEnded);
   const [fresh, setFresh] = useState(false);
   const [unlocked, setUnlocked] = useState<string[]>([]);
@@ -75,10 +79,15 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
   useEffect(() => {
     if (practice) saveLocal(key, round);
   }, [practice, key, round]);
-  const [path, setPath] = useState<number[]>([]);
+  const [path, renderPath] = useState<number[]>([]);
+  const livePath = useRef<number[]>([]);
+  function setPath(next: number[]) {
+    livePath.current = next;
+    renderPath(next);
+  }
   const [bonus, setBonus] = useState<number[]>([]);
   const [error, setError] = useState("");
-  const pointer = useRef<{ id: number; at: number } | null>(null);
+  const pointer = useRef<{ id: number; point: GridPoint | null; last: number } | null>(null);
   const { grid, score, submittedWords, isWin, isEnded, purpleCount, moves, hintsUsed } = round;
   const tiles = grid.flat();
   const last = submittedWords[moves - 1];
@@ -89,12 +98,17 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
   const hinted = round.hintedAt === moves;
   const { layers, filled } = colorProgress(tiles.map(t => t.progress));
   const preview = colors && path.length >= 4 && !gridError(round, path) ? colorMove(tiles, path) : null;
+  const boosts = preview && [
+    preview.bonus.length ? "+" + preview.bonus.length + " extra" : "",
+    preview.power.length ? "+" + preview.power.length + " lightning" : "",
+    preview.layerPoints ? "+" + preview.layerPoints + " layer" : "",
+  ].filter(Boolean).join(" · ");
   const medalType = colors ? colorMedal(score) : getMedalForMoves(moves, isWin);
   const medal = MEDAL_CONFIGS[medalType].label;
   const target = medalOrder.find(name => medalScores[name] > score);
   const cascade = Math.min(3, word.length - 4, tiles.filter((t, p) => !path.includes(p) && t.progress < 2).length);
   const status = colors
-    ? word ? word + (preview ? "  +" + preview.total + (preview.layerPoints ? " · Layer bonus!" : " pts") : "")
+    ? word ? word + (preview ? "  +" + preview.total + " pts" : "")
       : last ? last.word + "  +" + last.score + (last.layerPoints ? " · Layer " + layers + " complete!" : " pts")
       : replay ? "Beat your daily score of " + dailyScore + "." : "Trace 4+ letters. Each color step scores 1."
     : word ? word + (cascade > 0 ? "  ·  +" + cascade + " cascade" : "")
@@ -106,7 +120,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
     colors ? medal + " · " + layerText : isWin ? medal + " · " + moves + " moves" : purpleCount + "/25 tiles maxed",
     score + " points · " + hintsUsed + (hintsUsed === 1 ? " hint" : " hints"),
     grid.map(row => row.map(t => colors ? shade(t.progress).icon : ["⬜", "🟩", "🟪"][t.progress]).join("")).join("\n"),
-    window.location.origin + "/grid",
+    shareUrl("grid"),
   ].join("\n");
 
   function resetSelection() {
@@ -120,19 +134,18 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
     if (isEnded) return;
     setError("");
     if (unlocked.length) setUnlocked([]);
-    const previous = path.indexOf(p);
-    if (previous >= 0) {
-      if (dragging && previous !== path.length - 2) return;
-      setPath(path.slice(0, previous === path.length - 1 ? previous : previous + 1));
-      if (sound) playBacktrack();
-      return;
-    }
-    if (path.length && !adjacent(p, path[path.length - 1])) {
+    clock.touch();
+    const before = livePath.current;
+    const next = traceTile(before, p, dragging);
+    if (next === before) {
       if (!dragging) setError("Choose a neighbor or clear the path.");
       return;
     }
-    if (sound) playTileSelect(path.length);
-    setPath([...path, p]);
+    if (sound) {
+      if (next.length < before.length) playBacktrack();
+      else playTileSelect(before.length);
+    }
+    setPath(next);
   }
 
   function trace(event: PointerEvent<HTMLDivElement>, start = false) {
@@ -141,15 +154,23 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
     const rect = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - rect.left) * 5 / rect.width;
     const y = (event.clientY - rect.top) * 5 / rect.height;
-    if (x < 0 || y < 0 || x >= 5 || y >= 5) return;
-    // An inset hit region keeps diagonal swipes from catching a corner.
-    if (!start && Math.hypot(x % 1 - .5, y % 1 - .5) > .46) return;
-    const p = Math.floor(y) * 5 + Math.floor(x);
+    if (x < 0 || y < 0 || x >= 5 || y >= 5) {
+      if (pointer.current) pointer.current.point = null;
+      return;
+    }
+    const point = { x, y };
     if (start) {
       event.currentTarget.setPointerCapture(event.pointerId);
-    } else if (pointer.current?.at === p) return;
-    pointer.current = { id: event.pointerId, at: p };
-    select(p, !start);
+      const last = Math.floor(y) * 5 + Math.floor(x);
+      pointer.current = { id: event.pointerId, point, last };
+      select(last, false);
+    } else if (pointer.current) {
+      for (const cell of crossedTiles(pointer.current.point ?? point, point)) {
+        if (cell !== pointer.current.last) select(cell, true);
+        pointer.current.last = cell;
+      }
+      pointer.current.point = point;
+    }
   }
 
   function boardChanged() {
@@ -168,7 +189,8 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
     if (isEnded || (!practice && hintsUsed >= 3 && !hinted) || boardChanged()) return;
     resetSelection();
     setPath(round.route);
-    const next = { ...round, hintsUsed: hintsUsed + Number(!hinted), hintedAt: moves };
+    clock.touch();
+    const next = { ...round, ...clock.stamp(), hintsUsed: hintsUsed + Number(!hinted), hintedAt: moves };
     setRound(next);
     if (!practice) saveGridGameState(next);
   }
@@ -181,7 +203,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
       if (sound) playInvalidMove();
       return;
     }
-    const step = advanceGrid(round, path)!;
+    const step = advanceGrid({ ...round, ...clock.stamp() }, path)!;
     resetSelection();
     setBonus(step.bonus);
     const next = step.next;
@@ -191,12 +213,6 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
       setRound(saved);
       if (!saved.isEnded) setUnlocked((saved.awards ?? []).filter(id => !round.awards?.includes(id)));
       if (next.newBest) setPersonalBest(next.score);
-      if (next.isEnded) {
-        void import("@/integrations/supabase/gridSession").then(m => m.upsertGridSession({
-          date_local: day, session_id: day + "-" + next.startTime, moves: next.moves, words_used: next.moves,
-          time_to_complete_ms: Date.now() - next.startTime, completed: true, won: next.isWin,
-        })).catch(() => { /* The local result is already saved. */ });
-      }
     }
     if (sound) {
       if (next.isWin) playWin();
@@ -210,7 +226,7 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
     function keydown(e: KeyboardEvent) {
       if (isEnded || document.querySelector("dialog[open]") || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === "Escape") resetSelection();
-      else if (e.key === "Backspace") { setPath(p => p.slice(0, -1)); setError(""); }
+      else if (e.key === "Backspace") { setPath(livePath.current.slice(0, -1)); setError(""); }
       else if (e.key === "Enter" && !e.repeat && !(e.target instanceof HTMLButtonElement) &&
         !(e.target instanceof HTMLAnchorElement) && path.length) submit();
       else return;
@@ -286,7 +302,13 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
         <div className="grid-slot">
           <div className="grid-mat">
             <div className="tile-grid" onPointerDown={e => trace(e, true)} onPointerMove={e => trace(e)}
-              onPointerUp={() => { pointer.current = null; }} onPointerCancel={() => { pointer.current = null; }}
+              onPointerUp={e => {
+                if (pointer.current?.id !== e.pointerId) return;
+                trace(e);
+                pointer.current = null;
+              }}
+              onLostPointerCapture={e => { if (pointer.current?.id === e.pointerId) pointer.current = null; }}
+              onPointerCancel={e => { if (pointer.current?.id === e.pointerId) pointer.current = null; }}
               onContextMenu={e => e.preventDefault()}>
               {tiles.map((tile, i) => {
                 const picked = path.includes(i);
@@ -315,7 +337,11 @@ function GridBoard({ day, number, sound, help, practice, change, shuffle, retry,
         </div>
         <div className={"feedback " + (error ? "warning shake" : path.length ? "spelling" : "")} role="status">
           <span>{error || status}</span>
+          {!!boosts && !error && <small className="grid-boosts"><Sparkles />{boosts}</small>}
           {!!unlocked.length && <MoveBadges ids={unlocked} />}
+          {colors && !isEnded && !error && !word && moves > 0 && !unlocked.length &&
+            <small className="pocket-medal"><Medal />{target ? (medalScores[target] - score) + " to " +
+              MEDAL_CONFIGS[target].label : "Finish for Platinum!"}</small>}
         </div>
         {isEnded ? <button className="primary" onClick={() => setResult(true)}>View results <ChevronRight /></button> :
           <div className="actions">

@@ -6,8 +6,9 @@ import { isValidWord } from "./dictionary";
 import type { GridGameState } from "../gridStorage";
 import { COLOR_MOVES, colorMove, type GridRules } from "./colors";
 import { gridSnapshot, gridLimit } from "./snapshot";
+import { adjacent } from "./trace";
 
-export { gridLimit };
+export { gridLimit, adjacent };
 export type GridRound = GridGameState & {
   rules: GridRules;
   route: number[];
@@ -33,8 +34,6 @@ STEAM STONE STORM SWEET TABLE TEACH THING TIGER TORCH TOWER TRACK TRAIL
 TRAIN TREES TRUCK TRUST WATER WHEEL WHITE WORLD WRITE YOUNG ZEBRA
 `.trim().split(/\s+/);
 
-export const adjacent = (a: number, b: number) =>
-  a !== b && Math.abs(Math.floor(a / 5) - Math.floor(b / 5)) <= 1 && Math.abs(a % 5 - b % 5) <= 1;
 const cells = Array.from({ length: 25 }, (_, i) => i);
 const links = cells.map(i => cells.filter(j => adjacent(i, j)));
 

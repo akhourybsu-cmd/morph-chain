@@ -43,7 +43,7 @@ export function advanceChain(puzzle: ChainPuzzle, round: ChainRound, to: string,
   const from = currentWord(puzzle, round);
   const moves = [...round.moves, { from, to, timestamp }];
   const won = to === puzzle.goalWord;
-  return { ...round, moves, won, completed: won || moves.length === puzzle.maxMoves, hintedAt: undefined, revealedAt: undefined };
+  return { ...round, modeLocked: true, moves, won, completed: won || moves.length === puzzle.maxMoves, hintedAt: undefined, revealedAt: undefined };
 }
 
 export function openChain(puzzle: ChainPuzzle, hard: boolean, saved?: GameState | null, now = Date.now()): ChainRound {
@@ -54,7 +54,7 @@ export function openChain(puzzle: ChainPuzzle, hard: boolean, saved?: GameState 
   if (!saved || saved.date !== puzzle.date || saved.wordLength !== puzzle.wordLength ||
       (saved.goal && saved.goal !== puzzle.goalWord) || !Array.isArray(saved.moves)) return fresh;
   // Replay legal moves instead of trusting cached power-ups and result flags.
-  let restored = { ...fresh, hard: saved.hard ?? false };
+  let restored = { ...fresh, hard: saved.hard === true };
   for (const move of saved.moves) {
     if (move?.from !== currentWord(puzzle, restored) || typeof move.to !== "string") return fresh;
     const next = advanceChain(puzzle, restored, move.to, move.timestamp);
@@ -63,7 +63,8 @@ export function openChain(puzzle: ChainPuzzle, hard: boolean, saved?: GameState 
   }
   const legacyHints = saved.revealsUsed === undefined;
   return {
-    ...restored, startTime: saved.startTime ?? now,
+    ...restored, modeLocked: !!restored.moves.length || !!saved.hintsUsed || saved.modeLocked === true,
+    startTime: saved.startTime ?? now, clockStarted: saved.clockStarted,
     // Preserve past awards and credit the full-word hints from earlier rounds.
     baseline: restored.completed && saved.baseline ? saved.baseline : diamondTarget(puzzle, restored.hard),
     hintsUsed: saved.hintsUsed ?? 0, revealsUsed: saved.revealsUsed ?? saved.hintsUsed ?? 0,
@@ -86,7 +87,7 @@ export function askForHelp(puzzle: ChainPuzzle, round: ChainRound, practice: boo
     return { ...round, revealedAt: word, revealsUsed: round.revealsUsed + 1 };
   }
   if (!practice && round.hintsUsed >= NUDGES) return round;
-  return { ...round, hintedAt: word, hintsUsed: round.hintsUsed + 1 };
+  return { ...round, modeLocked: true, hintedAt: word, hintsUsed: round.hintsUsed + 1 };
 }
 
 export function undoChain(round: ChainRound): ChainRound {

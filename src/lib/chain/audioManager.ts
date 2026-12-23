@@ -1,22 +1,4 @@
-// Web Audio API sound manager for Morph Chain
-let audioContext: AudioContext | null = null;
-
-const getAudioContext = (): AudioContext | null => {
-  if (!audioContext) {
-    try {
-      audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    } catch (e) {
-      console.warn('Web Audio API not supported');
-      return null;
-    }
-  }
-  
-  if (audioContext.state === 'suspended') {
-    audioContext.resume();
-  }
-  
-  return audioContext;
-};
+import { connectEffect, getAudioContext } from "../gameAudio";
 
 // Play a tone with envelope
 const playTone = (
@@ -42,7 +24,7 @@ const playTone = (
   gainNode.gain.linearRampToValueAtTime(0, ctx.currentTime + duration);
 
   oscillator.connect(gainNode);
-  gainNode.connect(ctx.destination);
+  connectEffect(gainNode);
 
   oscillator.start(ctx.currentTime);
   oscillator.stop(ctx.currentTime + duration);
@@ -72,7 +54,7 @@ export const playMorphSuccess = () => {
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      connectEffect(gain);
 
       osc.start(ctx.currentTime);
       osc.stop(ctx.currentTime + 0.2);
@@ -96,7 +78,7 @@ export const playMorphError = () => {
   gainNode.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.12);
 
   oscillator.connect(gainNode);
-  gainNode.connect(ctx.destination);
+  connectEffect(gainNode);
 
   oscillator.start(ctx.currentTime);
   oscillator.stop(ctx.currentTime + 0.12);
@@ -121,7 +103,7 @@ export const playWin = () => {
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      connectEffect(gain);
 
       osc.start(ctx.currentTime);
       osc.stop(ctx.currentTime + 0.35);
@@ -148,7 +130,7 @@ export const playLose = () => {
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      connectEffect(gain);
 
       osc.start(ctx.currentTime);
       osc.stop(ctx.currentTime + 0.25);

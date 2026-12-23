@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, CircleHelp, Clock3, Play, Star, Trophy } from "lucide-react";
-import { fromZonedTime } from "date-fns-tz";
+import { nextResetTime } from "@/lib/dateUtils";
 import { CoverArt } from "@/components/play/CoverArt";
 import type { Game, PlayProps } from "@/components/play/Club";
 import { loadGameState } from "@/lib/storage";
@@ -13,9 +13,8 @@ function ResetClock({ day }: { day: string }) {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const tomorrow = new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10);
-  const midnight = fromZonedTime(tomorrow + "T00:00:00", "America/New_York");
-  const left = Math.max(0, Math.ceil((midnight.getTime() - now) / 1000));
+  const midnight = nextResetTime(day);
+  const left = Math.max(0, Math.ceil((midnight - now) / 1000));
   const hms = [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60];
   return <div className="countdown" title="New puzzles at midnight Eastern">
     <Clock3 />New puzzles in <b>{hms.map(n => String(n).padStart(2, "0")).join(":")}</b>
@@ -40,6 +39,12 @@ function Box({ game, status, help, to }: { game: Game; status: string; help: () 
 }
 
 export default function GameSelector({ day, number, help }: PlayProps) {
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    const reload = () => refresh(v => v + 1);
+    window.addEventListener("storage", reload);
+    return () => window.removeEventListener("storage", reload);
+  }, []);
   const [daily, bonus] = ([4, 5] as const).map(n => loadGameState(n)).map(s => s?.date === day ? s : null);
   const grid = loadGridGameState(day);
   const stars = [daily?.won, grid?.isWin];
@@ -55,9 +60,9 @@ export default function GameSelector({ day, number, help }: PlayProps) {
       </svg></span></h1>
     </div>
     <section className="game-boxes" aria-label="Select a game">
-      <Box game="chain" status={daily?.completed ? "View results" : daily?.moves?.length ? "Resume" : "Play"}
+      <Box game="chain" status={daily?.completed ? "View results" : daily?.moves?.length || daily?.hintsUsed ? "Resume" : "Play"}
         help={() => help("chain")} to="/chain" />
-      <Box game="grid" status={grid?.isEnded ? "View results" : grid?.moves ? "Resume" : "Play"}
+      <Box game="grid" status={grid?.isEnded ? "View results" : grid?.moves || grid?.hintsUsed ? "Resume" : "Play"}
         help={() => help("grid")} to="/grid" />
     </section>
     <div className="daily-bar">
@@ -73,7 +78,7 @@ export default function GameSelector({ day, number, help }: PlayProps) {
         <Link className="bonus-link" to="/chain?length=5" title="5-letter Morph Chain"
           aria-label={"5-letter bonus " + (bonus?.won ? "solved" : "unsolved")}>
           <Star fill={bonus?.won ? "var(--gold)" : "none"} />
-          {bonus?.completed ? "Bonus" : bonus?.moves?.length ? "Resume bonus" : "5-letter bonus"}
+          {bonus?.completed ? "Bonus" : bonus?.moves?.length || bonus?.hintsUsed ? "Resume bonus" : "5-letter bonus"}
         </Link>
       </div>
       <ResetClock day={day} />

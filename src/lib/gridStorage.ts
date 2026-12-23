@@ -467,6 +467,7 @@ export interface GridGameState {
   dailySeed: string;
   morphCount: number;
   stabilizationCount: number;
+  clockStarted?: boolean;
   startTime: number;
   isEnded?: boolean;
   isWin?: boolean;

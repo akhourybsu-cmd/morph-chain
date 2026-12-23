@@ -1,16 +1,17 @@
+import { localData } from "@/lib/localData";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   ArrowLeft, ArrowRight, CalendarDays, Check, CircleHelp, Copy, Flame, Grid2X2,
-  Link2, Medal, Moon, Share2, Shuffle, Star, Sun, Trophy, Volume2, VolumeX, X,
+  Link2, Medal, Moon, Settings, Share2, Shuffle, Star, Sun, Trophy, Volume2, VolumeX, X,
 } from "lucide-react";
 import { loadGameState, loadStats } from "@/lib/storage";
 import { loadGridGameState, loadGridStats } from "@/lib/gridStorage";
 import { BadgeFiles, BadgeShelf, RoundBadges, SaveStatus } from "./Badges";
+import { Lesson } from "./Lesson";
 import { ColorScale } from "./ColorScale";
 import { COLOR_MOVES, LAYER_BONUS, medalScores } from "@/lib/grid/colors";
 import { MEDAL_CONFIGS } from "@/lib/gridAchievements";
-import { localData } from "@/lib/localData";
 import { liveStreak } from "@/lib/records";
 
 export type Game = "chain" | "grid";
@@ -21,8 +22,8 @@ export type PlayProps = {
   help: (game: Game) => void;
 };
 
-export function Header({ dark, sound, onDark, onSound, onStats }: {
-  dark: boolean; sound: boolean; onDark: () => void; onSound: () => void; onStats: () => void;
+export function Header({ dark, sound, onDark, onSound, onStats, onSettings }: {
+  dark: boolean; sound: boolean; onDark: () => void; onSound: () => void; onStats: () => void; onSettings: () => void;
 }) {
   const home = useLocation().pathname === "/";
   return <header className="mast">
@@ -41,6 +42,7 @@ export function Header({ dark, sound, onDark, onSound, onStats }: {
         <button className="tool" onClick={onDark} aria-label={dark ? "Use light theme" : "Use dark theme"}>
           {dark ? <Sun /> : <Moon />}
         </button>
+        <button className="tool" onClick={onSettings} aria-haspopup="dialog" aria-label="Settings"><Settings /></button>
       </div>
     </div>
   </header>;
@@ -71,9 +73,10 @@ export function Rules({ game, close, classic = false }: { game: Game; close: () 
   return <Modal title={chain ? "How to play Chain" : "How to play Grid"} close={close} accent={game}>
     <div className="rules">
       {chain ? <>
-        <div className="example">COLD → CO<b>R</b>D → C<b>A</b>RD → <b>W</b>ARD → WAR<b>M</b></div>
+        <Lesson game="chain" />
         <h3>Reach the goal word</h3>
         <p>Play the four-letter daily or try the five-letter bonus. Change one letter per move. Tap a tile and choose its replacement, or type the whole word. Each word must be new to your chain. Invalid guesses cost nothing.</p>
+        <details><summary>Routes, hints & Hard mode</summary>
         <h3>Find a route</h3>
         <p>Green letters match the goal. Sometimes you’ll need to change one to get closer. The step count tracks the shortest route you can still take. Tap the chain to see every move.</p>
         <h3>Earn a Double Swap</h3>
@@ -82,11 +85,14 @@ export function Rules({ game, close, classic = false }: { game: Game; close: () 
         <p>Each daily puzzle gives you three nudges. A nudge highlights which tiles to change. Tap Reveal to see the word for that same nudge. Undo won’t refund a nudge.</p>
         <h3>Go for Diamond</h3>
         <p>Match the best route for your mode to earn a Diamond. It includes any Double Swap you can earn. Win without a nudge for an Unassisted solve. You can earn both in one game. Win either length to keep your Chain streak. Each day counts once.</p>
-        <p>Choose Hard mode before your first move. Each move must shorten the distance to the goal measured in single-letter changes, even when using a Double Swap. A loss or a regular win ends a Hard mode streak.</p>
+        <p>Choose Hard mode before your first move or nudge. Each move must shorten the distance to the goal measured in single-letter changes, even when using a Double Swap. A loss or a regular win ends a Hard mode streak.</p>
+        </details>
       </> : !classic ? <>
-        <div className="example color-example"><ColorScale /></div>
+        <Lesson game="grid" />
         <h3>{COLOR_MOVES} moves to score as high as you can</h3>
-        <p>Drag or tap at least four neighboring letters to make a word. Diagonals count. Use each tile once per word and each word once per game. Backtrack to edit. Invalid words cost nothing.</p>
+        <p>Drag or tap at least four neighboring letters to make a word. Diagonals count. Use each tile once per word and each word once per game. Backtrack to edit. Invalid words cost nothing. Each tile step scores a point. Complete a layer for {LAYER_BONUS} more.</p>
+        <details><summary>Color steps, layers & medals</summary>
+        <div className="example color-example"><ColorScale /></div>
         <h3>One point per color step</h3>
         <p>Every letter you use raises its tile by one level. The letters shift after each word. Colors repeat after six steps and the numbers keep climbing. Trace a valid word to preview its points.</p>
         <h3>Fill a layer for +{LAYER_BONUS}</h3>
@@ -94,6 +100,7 @@ export function Rules({ game, close, classic = false }: { game: Game; close: () 
         <p>Words of 5, 6 or 7+ letters raise 1, 2 or 3 extra tiles outside your path, starting with the lowest levels. Each lightning tile advances twice and shuffles its row.</p>
         <h3>Beat your best</h3>
         <p>Finish all {COLOR_MOVES} moves to keep your streak and bank your highest medal. Earn bronze at {medalScores.bronze}, silver at {medalScores.silver}, gold at {medalScores.gold} or platinum at {medalScores.platinum}. You get three hints. Repeat shows the same hint again. Finish without hints for Freehand.</p>
+        </details>
       </> : <>
         <div className="example tier-key"><i>1</i> Fresh <ArrowRight /><i>2</i> Charged <ArrowRight /><i>3</i> Max</div>
         <h3>Classic Grid · Max all 25 tiles in 20 moves</h3>
@@ -105,7 +112,7 @@ export function Rules({ game, close, classic = false }: { game: Game; close: () 
         <p>Win in 8 moves for platinum, 12 for gold, 15 for silver or 20 for bronze. Three daily hints reveal useful paths. Submit only when you’re ready.</p>
         <p>Four through seven letters earn 20, 40, 65 or 95 points, then 15 per extra letter. Each J, Q, X, Z, K or V adds 10% of base points. Each changed side neighbor adds one.</p>
       </>}
-      <p className="muted">Daily puzzles and the Chain bonus earn badges. Both games use the TWL06 word list. Practice gives unlimited hints and leaves daily badges, results and streaks untouched. New puzzles arrive at midnight Eastern.</p>
+      <p className="muted">Speed badges start timing on your first letter, tile or hint. Practice leaves daily records intact. Dailies reset at midnight Eastern.</p>
       <button className="primary" onClick={close}>Got it <Check /></button>
     </div>
   </Modal>;
@@ -148,6 +155,10 @@ export function Stats({ day, close }: { day: string; close: () => void }) {
     <BadgeShelf key={game} game={game} stats={c} streak={streak} day={day} />
     <SaveStatus />
     <BadgeFiles day={day} refresh={() => setVersion(v => v + 1)} />
+    <div className="stats-help">
+      <Link to="/support" onClick={close}>Help</Link>
+      <Link to="/privacy" onClick={close}>Privacy policy</Link>
+    </div>
   </Modal>;
 }
 
@@ -207,7 +218,7 @@ export function Result({ game, won, title, summary, share, awards, fresh = false
       await navigator.clipboard.writeText(share);
       setCopy("copied");
     } catch (e) {
-      if (!(e instanceof Error && e.name === "AbortError")) setCopy("manual");
+      if (!(e instanceof Error && (e.name === "AbortError" || /cancel/i.test(e.message)))) setCopy("manual");
     }
   }
   return <Modal title={title} accent={game} close={close}>

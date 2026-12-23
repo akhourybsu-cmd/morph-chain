@@ -1,3 +1,5 @@
+import { fromZonedTime } from "date-fns-tz";
+
 // Unified date utilities for consistent timezone handling across all games
 // All games use Eastern timezone for daily puzzle rotation
 
@@ -24,6 +26,12 @@ export function getEasternDateString(): string {
   const month = now.toLocaleString('en-US', { timeZone: EASTERN_TZ, month: '2-digit' });
   const day = now.toLocaleString('en-US', { timeZone: EASTERN_TZ, day: '2-digit' });
   return `${year}-${month}-${day}`;
+}
+
+// The counter and the board switch on the same instant, even on 23/25-hour days.
+export function nextResetTime(day: string) {
+  const tomorrow = new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10);
+  return fromZonedTime(tomorrow + "T00:00:00", EASTERN_TZ).getTime();
 }
 
 /**

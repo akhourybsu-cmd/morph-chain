@@ -12,6 +12,9 @@ import { chainRoute, diamondTarget } from "@/lib/chain/route";
 import { advanceChain, askForHelp, chainError, currentWord, NUDGES, openChain, swapState, undoChain, type ChainRound } from "@/lib/chain/round";
 import { playKeyPress, playMorphError, playMorphSuccess, playWin, playLose } from "@/lib/chain/audioManager";
 import { loadGameState, loadSettings, saveSettings, type GameState } from "@/lib/storage";
+import { backspace, chooseTile, clearInput, enterLetter } from "@/lib/chain/input";
+import { shareUrl } from "@/lib/links";
+import { roundClock } from "@/lib/roundClock";
 import { readLocal, recordChain, saveLocal } from "@/lib/records";
 
 const keyboard = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
@@ -68,11 +71,13 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
     if (practice) saveLocal(practiceKey(length, replay), state);
   }, [practice, state, length, replay]);
   const [round, setRound] = useState(state);
+  const [clock] = useState(() => roundClock(state, state.moves.length,
+    practice ? undefined : { day, board: length === 4 ? "chain4" : "chain5" }));
   const [result, setResult] = useState(state.completed);
   const [fresh, setFresh] = useState(false);
   const [daily] = useState(() => replay ? loadGameState(length) : null);
-  const [draft, setDraft] = useState("");
-  const [position, setPosition] = useState<number | null>(null);
+  const [input, setInput] = useState(clearInput);
+  const { draft, position } = input;
   const [error, setError] = useState("");
   const [undone, setUndone] = useState(false);
   const { moves, completed, won, hard, hintsUsed, revealsUsed, goal, baseline } = round;
@@ -95,7 +100,7 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
   const revealed = round.revealedAt === current;
   const hint = hinted && !completed ? path?.[0] : null;
   const marked = hint ? [...current].flatMap((letter, i) => hint[i] !== letter ? [i] : []) : [];
-  const canSubmit = draft.length === length && draft !== current && !completed;
+  const canSubmit = position === null && draft.length === length && draft !== current && !completed;
   const edits = [...draft].filter((c, i) => current[i] !== c).length;
   function feedback() {
     if (completed) return won ? "Goal reached!" : "Out of moves";
@@ -108,12 +113,12 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
       return edits === 2 ? "Submit to use Double Swap." : "Submit " + draft + " or edit a tile.";
     }
     if (!path) return "No route in " + left + (left === 1 ? " move." : " moves.") + " Try Undo.";
-    if (undone) return "Move undone · " + steps + (steps === 1 ? " step to go" : " steps to go");
+    if (undone && !hint) return "Move undone · " + steps + (steps === 1 ? " step to go" : " steps to go");
     if (hint) {
       if (revealed) return "Try " + hint + ".";
       return "Try tile" + (marked.length === 2 ? "s " : " ") + marked.map(i => i + 1).join(" and ") + ".";
     }
-    if (!moves.length) return challenge ?? "Change one letter to make a new word.";
+    if (!moves.length) return challenge ?? (hard ? "Hard mode · Each move must get closer." : "Change one letter to make a new word.");
     if (steps === 1) return "One move away!";
     const trend = steps === prev ? "Same distance" : steps < prev ? "Closer!" : "Longer route";
     return trend + " · " + steps + " steps to go";
@@ -128,12 +133,13 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
   const newPractice = () => shuffle(puzzle.puzzleIndex);
 
   function resetInput() {
-    setDraft("");
-    setPosition(null);
+    setInput(clearInput);
     setError("");
   }
 
   function commit(next: ChainRound) {
+    if (next.moves.length || next.hintsUsed) clock.touch();
+    next = { ...next, ...clock.stamp() };
     resetInput();
     setUndone(next.moves.length < moves.length);
     if (practice) {
@@ -146,19 +152,13 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
         return;
       }
       next = recordChain(puzzle, next, routes.some((r, i) => i > 0 && r?.length > routes[i - 1]?.length));
-      if (next.completed) {
-        void Promise.all([
-          import("@/lib/sessionSync").then(m => m.saveSessionToSupabase(day, length, next.moves, true, next.won, next.hintsUsed)),
-          import("@/lib/supabaseSync").then(m => m.syncStatsToSupabase()),
-        ]).catch(() => { /* The local result is already saved. */ });
-      }
     }
     setRound(next);
     if (next.completed) { setResult(true); setFresh(true); }
   }
 
   function submit() {
-    if (completed) return;
+    if (completed || position !== null) return;
     const invalid = chainError(puzzle, round, draft);
     if (invalid) {
       setError(invalid);
@@ -173,30 +173,30 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
   function type(key: string) {
     if (completed) return;
     setError("");
+    clock.touch();
     if (sound) playKeyPress();
-    if (position !== null) {
-      const reset = !swap.ready || (edits >= 2 && draft[position] === current[position]);
-      const chars = [...(!reset && draft.length === length ? draft : current)];
-      chars[position] = key;
-      setDraft(chars.join("") === current ? "" : chars.join(""));
-      setPosition(null);
-    } else setDraft(value => value.length >= length ? key : value + key);
+    setInput(value => enterLetter(value, key, current, swap.ready));
   }
 
   function erase() {
     setError("");
-    setPosition(null);
-    setDraft(s => s.slice(0, -1));
+    setInput(value => backspace(value, current));
   }
 
   // Let the same input rules handle the hardware keyboard and the touch keys.
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
       if (prior || completed || e.ctrlKey || e.altKey || e.metaKey || document.querySelector("dialog[open]")) return;
-      if (/^[a-z]$/i.test(e.key)) type(e.key.toUpperCase());
+      if (/^[a-z]$/i.test(e.key)) {
+        // After tapping a tile, typing on a physical keyboard gives the draft
+        // control of Enter. Tabbing to a button still activates that button.
+        if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement) e.target.blur();
+        type(e.key.toUpperCase());
+      }
       else if (e.key === "Backspace") erase();
       else if (e.key === "Escape") resetInput();
-      else if (e.key === "Enter" && !e.repeat && draft && !(e.target instanceof HTMLAnchorElement)) submit();
+      else if (e.key === "Enter" && !e.repeat && draft && !(e.target instanceof HTMLAnchorElement) &&
+        !(e.target instanceof HTMLButtonElement && e.target.matches(":focus-visible"))) submit();
       else return;
       e.preventDefault();
     }
@@ -205,8 +205,8 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
   });
 
   function changeHard() {
-    if (moves.length) return;
-    saveSettings({ ...loadSettings(), hardMode: !hard });
+    if (round.modeLocked || completed) return;
+    if (!practice) saveSettings({ ...loadSettings(), hardMode: !hard });
     commit({ ...round, hard: !hard, baseline: diamondTarget(puzzle, !hard) });
   }
 
@@ -214,7 +214,7 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
     "Morph Chain " + (practice ? "Practice" : "#" + number) + " · " + length + " letters" + (hard ? " · Hard" : ""),
     moves.map(m => getHints(m.to, goal).map(h => h === "match" ? "🟩" : "⬜").join("")).join("\n"),
     (won ? moves.length + " moves" + (diamond ? " · 💎 Diamond" : "") : "Out of moves") + " · " + assistance,
-    window.location.origin + "/chain" + (length === 5 ? "?length=5" : ""),
+    shareUrl("chain", length),
   ].join("\n");
 
   const title = <div className="chain-heading">
@@ -270,8 +270,8 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
               className={"letter " + color + (clue ? " clue" : "")}
               onClick={() => {
                 setError("");
-                if (!swap.ready || draft.length < length) setDraft("");
-                setPosition(position === i ? null : i);
+                clock.touch();
+                setInput(value => chooseTile(value, i, current, swap.ready));
               }}>
               {draft[i] || letter}
             </button>;
@@ -307,8 +307,8 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
         </>}
       </section>
       <div className="chain-options">
-        <button className="hard" role="switch" aria-checked={hard} disabled={!!moves.length}
-          onClick={changeHard} title="Every move must bring you closer. Choose before starting.">
+        <button className="hard" role="switch" aria-checked={hard} disabled={round.modeLocked || completed}
+          onClick={changeHard} title="Every move must bring you closer. Choose before your first move or nudge.">
           <i /> Hard mode
         </button>
         <button className="subtle" onClick={() => switchTo(length, !practice)}>
