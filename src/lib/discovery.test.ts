@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { compareScore, datedPath, edition, parseRound, shareUrl, type Board } from "./links";
+import { compareScore, datedPath, edition, forwardsVisitors, parseRound, shareUrl, type Board } from "./links";
 import { metadata, pages } from "./searchPages";
 import { keepResult, lastWeek, recentResults, sourceOf, syncedResults } from "./engagement";
 import { setPlayerScope } from "./localData";
@@ -102,5 +102,15 @@ describe("Discovery", () => {
     expect(sourceOf("?utm_source=Instagram", "")).toBe("instagram");
     expect(sourceOf("", "https://www.google.com/search?q=private")).toBe("google");
     expect(sourceOf("", "https://example.com/secret")).toBe("other");
+  });
+});
+
+describe("First-time visitors", () => {
+  it("stay on the custom domain instead of being reloaded", () => {
+    expect(forwardsVisitors("morphchaingame.com")).toBe(false);
+    expect(forwardsVisitors("www.morphchaingame.com")).toBe(false);
+  });
+  it("are still moved off the old address", () => {
+    expect(forwardsVisitors("morph-games.lovable.app")).toBe(true);
   });
 });

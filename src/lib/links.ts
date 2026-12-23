@@ -57,9 +57,14 @@ export function compareScore(board: Board, target: number, result: number) {
 
 // Leave sessions and on-device guest saves accessible on the original host.
 // Only first-time public visits can be moved safely, never recovery links.
+// The custom domain forwards between its www and bare forms on its own. Sending
+// visitors from one to the other here reloads the page forever, so only the
+// old lovable.app address is ever moved.
+export const forwardsVisitors = (hostname: string) =>
+  hostname === "morph-games.lovable.app" && hostname !== new URL(publicSite).hostname;
 export function directNewVisitors() {
   if (
-    !["morphchaingame.com", "morph-games.lovable.app"].includes(location.hostname) ||
+    !forwardsVisitors(location.hostname) ||
     location.hash ||
     !/^\/(chain|grid|how-to-play|strategy|archive|support|privacy|share)?\/?$/.test(location.pathname)
   )
