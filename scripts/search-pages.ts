@@ -1,7 +1,7 @@
 import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Plugin } from "vite";
-import { origin, metadata, pages, navigation } from "../src/lib/searchPages";
+import { metadata, pages, navigation } from "../src/lib/searchPages";
 
 const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 function render(html: string, path: string) {
@@ -59,7 +59,7 @@ export function searchPages(): Plugin {
       }
       const urls = Object.keys(pages)
         .filter((path) => !pages[path].private)
-        .map((path) => "<url><loc>" + origin + path + "</loc></url>");
+        .map((path) => "<url><loc>https://morphchaingame.com" + path + "</loc></url>");
       writeFileSync(
         resolve(dir, "sitemap.xml"),
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
