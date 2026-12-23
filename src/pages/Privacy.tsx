@@ -1,16 +1,9 @@
-import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ExternalLink, ShieldCheck } from "lucide-react";
 import { supportIssues } from "@/lib/links";
 
 export default function Help({ privacy = false }: { privacy?: boolean }) {
   const title = privacy ? "Privacy policy" : "Help & support";
-  useEffect(() => {
-    const original = document.title;
-    document.title = title + " · Morph Games";
-    window.scrollTo(0, 0);
-    return () => { document.title = original; };
-  }, [title]);
   return <main className="help-page chain">
     <Link to="/" className="back-games"><ArrowLeft /> Games</Link>
     <h1>{title}</h1>
@@ -22,7 +15,10 @@ export default function Help({ privacy = false }: { privacy?: boolean }) {
       <p>When creating an account you can choose to copy existing guest progress. Signing in to an existing account keeps guest records separate. Sign out before sharing your device.</p>
       <h2>Website and external services</h2>
       <p>When you load the website, our hosting provider, Lovable, receives web requests that can include your IP address, browser details and the pages requested.</p>
+      <p>To see which links help players find a game, we count visits, daily starts and finishes, shares, card exports and return visits by day, board and source category. Our counters store totals without names, account IDs, puzzle answers or full referral URLs. Browser date markers help avoid double counting. Do Not Track and Global Privacy Control turn off these counters.</p>
       <h2>Sharing is optional</h2>
+      <p>Challenge links can include a date, game, difficulty and target score. Cards show the result or puzzle you choose. Calendar reminders are files you add and remove in your calendar. Weekly recaps use your saved results.</p>
+      <p>Signed-in daily results contribute to anonymous comparisons after at least 20 other comparable finishes. Joining a private leaderboard shares your chosen nickname, current daily scores and difficulty with other members. Anyone with the invitation can join. Leave the group to remove your membership and scores from its board.</p>
       <p>Share sends a result to an app you choose or copies it to your clipboard. A badge backup contains badge identifiers and unlock dates. You choose where to save that file. Restored badges sync when signed in. Other apps handle shared information under their own policies.</p>
       <h2>Keeping or removing data</h2>
       <p>Clearing this site’s browser data removes local copies, including guest and unsynced progress. Remove exports and device backups separately. Signing out or clearing site data leaves account records in the cloud. Never include an email address, password or reset link in a public support request.</p>

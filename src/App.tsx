@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { PageMeta } from "./components/play/PageMeta";
 import { PageMargins } from "./components/play/Artwork";
 import { syncText, currentAccount, subscribeAccount, startAccounts, dismissRecovery, refreshPlayer, type Mode } from "./lib/player/account";
 import AccountPanel from "./components/play/AccountPanel";
@@ -11,6 +12,9 @@ import PreferencesPanel from "./components/play/PreferencesPanel";
 import Help from "./pages/Privacy";
 import { Header, Rules, Stats } from "./components/play/Club";
 
+const Discover=lazy(()=>import("./pages/Discover"));
+const SharePuzzle=lazy(()=>import("./pages/SharePuzzle"));
+const Friends=lazy(()=>import("./pages/Friends"));
 const Chain = lazy(() => import("./pages/Index"));
 const Grid = lazy(() => import("./pages/MorphGrid"));
 
@@ -70,6 +74,7 @@ function App() {
   const props = { day, number: getDailySequenceNumber("2025-10-06", day), sound, help: setPanel };
   return (
     <BrowserRouter>
+      <PageMeta />
       <PageMargins />
       <Header dark={dark} sound={sound} onDark={() => toggle("dark")} onSettings={() => setPanel("settings")}
         onSound={() => toggle("sound")} onStats={openStats} onAccount={openPlayer}
@@ -80,6 +85,11 @@ function App() {
           <Route path="/" element={<GameSelector {...props} />} />
           <Route path="/chain" element={<Chain key={day} {...props} />} />
           <Route path="/grid" element={<Grid key={day} {...props} />} />
+          {["/how-to-play","/strategy","/archive","/week"].map(path=>
+            <Route key={path} path={path} element={<Discover key={path+day} day={day}/>}/>)}
+          <Route path="/share" element={<SharePuzzle key={day} day={day}/>}/>
+          <Route path="/friends" element={<Friends key={day} day={day} login={openPlayer}/>}/>
+          <Route path="/rules" element={<Navigate to="/how-to-play" replace/>}/>
           <Route path="/support" element={<Help />} />
           <Route path="/privacy" element={<Help privacy />} />
           <Route path="*" element={<Navigate to="/" replace />} />

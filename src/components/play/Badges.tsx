@@ -1,3 +1,4 @@
+import { Milestone } from "./Sharing";
 import { useRef, useState, type ChangeEvent } from "react";
 import {
   ALargeSmall, ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, Award, BatteryCharging, BookMarked, BookOpen, CalendarCheck,
@@ -99,6 +100,8 @@ export function BadgeShelf({ game, stats, streak, day }: {
           {progress.today && "Today · "}{progress.value} / {progress.target} {progress.unit}</small> :
           <small><LockKeyhole /> {selected.note ?? "Still to earn"}</small>}
     </div>
+    {selected.earned && <Milestone kind="badge" name={game==="chain"?"Morph Chain":"Morph Grid"} headline={selected.title}
+      detail={dateLabel(selected.day)} label="Share achievement" link={game}/>}
     {earlier.length > 0 && <details className="badge-files archive">
       <summary>Earlier achievements · {earlier.length} <ChevronDown /></summary>
       <p>These badges were earned under earlier rules and are saved separately from the current total.</p>

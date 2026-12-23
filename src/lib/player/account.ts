@@ -9,7 +9,7 @@ import { snapshot, type Snapshot } from "./progress";
 // memory when a private browsing session denies access to localStorage.
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-const client = url && key ? createClient(url,key) : null;
+export const client = url && key ? createClient(url,key) : null;
 export type Status = "starting" | "guest" | "saving" | "synced" | "waiting";
 export const syncText = {
   starting:"Checking account…", guest:"Guest · This device", saving:"Syncing progress…",

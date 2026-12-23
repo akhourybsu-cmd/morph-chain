@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, CircleHelp, Clock3, Play, Star, Trophy } from "lucide-react";
+import { CalendarDays, CircleHelp, Clock3, Play, Star, Trophy, Users, Share2, History, BookOpen } from "lucide-react";
 import { nextResetTime } from "@/lib/dateUtils";
+import { Duo } from "@/components/play/Sharing";
 import { CoverArt } from "@/components/play/CoverArt";
 import type { Game, PlayProps } from "@/components/play/Club";
 import { loadGameState } from "@/lib/storage";
@@ -29,7 +30,7 @@ function Box({ game, status, help, to }: { game: Game; status: string; help: () 
       <div className="illustration"><CoverArt chain={chain} /></div>
       <div className="box-text">
         <h2>{name}</h2>
-        <p>{chain ? "Change one letter at a time to reach the goal word." :
+        <p>{chain ? "Change one letter at a time to climb the word ladder." :
           "Trace words and build layers of color in 15 moves."}</p>
       </div>
       <span className="primary box-button"><Play fill="currentColor" />{status}{status === "Play" && (chain ? " Chain" : " Grid")}</span>
@@ -55,7 +56,7 @@ export default function GameSelector({ day, number, help }: PlayProps) {
   return <main className="home">
     <div className="intro">
       <div className="date"><CalendarDays />{date}<span>•</span> Puzzle #{number}</div>
-      <h1>Today’s <span>games<svg viewBox="0 0 184 18" aria-hidden="true">
+      <h1 aria-label="Today’s free daily word games">Today’s <span>games<svg viewBox="0 0 184 18" aria-hidden="true">
         <path d="M4 13Q68-3 179 9Q102 6 36 15" stroke="#ffd653" fill="#ffd653" strokeWidth="5" strokeLinecap="round" />
       </svg></span></h1>
     </div>
@@ -83,5 +84,13 @@ export default function GameSelector({ day, number, help }: PlayProps) {
       </div>
       <ResetClock day={day} />
     </div>
+    {count===2 && <Duo day={day}/>}
+    <nav className="discovery-links" aria-label="Explore Morph Games">
+      <Link to="/archive"><History/>Archive</Link>
+      <Link to="/friends"><Users/>Friends</Link>
+      <Link to="/share"><Share2/>Share</Link>
+      <Link to="/how-to-play"><BookOpen/>Guide</Link>
+      <Link to="/strategy" className="wide-link">Strategy</Link>
+    </nav>
   </main>;
 }

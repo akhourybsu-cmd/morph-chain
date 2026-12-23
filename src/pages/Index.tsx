@@ -15,7 +15,8 @@ import { hintSound, undoSound } from "@/lib/gameAudio";
 import { playTileFocus, playKeyPress, playMorphError, playMorphSuccess, playWin, playLose } from "@/lib/chain/audioManager";
 import { loadGameState, loadSettings, saveSettings, type GameState } from "@/lib/storage";
 import { backspace, chooseTile, clearInput, enterLetter } from "@/lib/chain/input";
-import { shareUrl } from "@/lib/links";
+import { count, keepResult } from "@/lib/engagement";
+import { parseRound, edition, shareUrl } from "@/lib/links";
 import { roundClock } from "@/lib/roundClock";
 import { readLocal, recordChain, saveLocal } from "@/lib/records";
 
@@ -25,9 +26,10 @@ const practiceKey = (length: number, replay: boolean) => (replay ? "morph.replay
 export default function ChainPage(props: PlayProps) {
   const [params, setParams] = useSearchParams();
   const length = params.get("length") === "5" ? 5 : 4;
+  const {day,past,target,hard:requestedHard} = parseRound(params,props.day,String(length) as "4"|"5");
   const daily = loadGameState(length);
   const replay = params.get("mode") === "replay" && daily?.date === props.day && daily.completed;
-  const practice = params.get("mode") === "practice" || replay;
+  const practice = past || params.get("mode") === "practice" || replay;
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     function refresh(event: StorageEvent) {
@@ -40,6 +42,11 @@ export default function ChainPage(props: PlayProps) {
     setParams({ ...(n === 5 ? { length: "5" } : {}), ...(free ? { mode: retry ? "replay" : "practice" } : {}) }, { replace: true });
   }
   function shuffle(previous: number, repeat = false) {
+    if(past && repeat) {
+      saveLocal("morph.archive.chain."+length,null);
+      setRevision(v=>v+1);
+      return;
+    }
     const p = repeat ? puzzleForDay(length, props.day, previous) : getPracticePuzzle(length, previous, props.day);
     const retry = repeat && (!practice || replay);
     const hard = retry ? loadGameState(length)?.hard ?? false : loadSettings().hardMode;
@@ -47,31 +54,32 @@ export default function ChainPage(props: PlayProps) {
     setRevision(v => v + 1);
     switchTo(length, true, retry);
   }
-  return <ChainBoard key={[length, practice, replay, revision].join("-")} {...props} length={length}
+  return <ChainBoard key={[length, day, past, practice, replay, revision].join("-")} {...props} day={day} number={edition(day)} past={past} requestedHard={requestedHard} friend={target} length={length}
     practice={practice} replay={replay} shuffle={shuffle} switchTo={switchTo} />;
 }
 
-function startRound(length: ChainLength, practice: boolean, day: string, replay: boolean) {
-  const saved = practice ? readLocal<GameState>(practiceKey(length, replay)) : loadGameState(length);
-  const puzzle = !practice || replay ? puzzleForDay(length, day) :
+function startRound(length: ChainLength, practice: boolean, day: string, replay: boolean, past:boolean, requestedHard:boolean) {
+  const saved = practice ? readLocal<GameState>(past ? "morph.archive.chain."+length : practiceKey(length, replay)) : loadGameState(length);
+  const puzzle = !practice || replay || past ? puzzleForDay(length, day) :
     saved?.date === day && Number.isSafeInteger(saved.puzzleIndex) && saved.puzzleIndex >= 0
       ? puzzleForDay(length, day, saved.puzzleIndex)
       : getPracticePuzzle(length, undefined, day);
-  const state = openChain(puzzle, loadSettings().hardMode, saved);
+  const state = openChain(puzzle, requestedHard || loadSettings().hardMode, saved);
   // A completed puzzle from the old rotation already counted towards today's
   // stats. Keep the receipt, even if the original target wasn't stored.
   const prior = !practice && saved?.date === day && saved.completed && !state.completed ? saved : null;
   return { puzzle, state, prior };
 }
 
-function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, help, sound }: PlayProps & {
-  length: ChainLength; practice: boolean; replay: boolean; switchTo: (length: ChainLength, practice: boolean) => void;
+function ChainBoard({ length, day, number, past, requestedHard, friend, practice, replay, switchTo, shuffle, help, sound }: PlayProps & {
+  length: ChainLength; past:boolean; requestedHard:boolean; friend?:number; practice: boolean; replay: boolean; switchTo: (length: ChainLength, practice: boolean) => void;
   shuffle: (index: number, repeat?: boolean) => void;
 }) {
-  const [{ puzzle, state, prior }] = useState(() => startRound(length, practice, day, replay));
+  const [{ puzzle, state, prior }] = useState(() => startRound(length, practice, day, replay,past,requestedHard));
+  const practiceSlot=past ? "morph.archive.chain."+length : practiceKey(length,replay);
   useEffect(() => {
-    if (practice) saveLocal(practiceKey(length, replay), state);
-  }, [practice, state, length, replay]);
+    if (practice) saveLocal(practiceSlot, state);
+  }, [practice, state, practiceSlot]);
   const [round, setRound] = useState(state);
   const [clock] = useState(() => roundClock(state, state.moves.length,
     practice ? undefined : { day, board: length === 4 ? "chain4" : "chain5" }));
@@ -120,6 +128,7 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
       if (revealed) return "Try " + hint + ".";
       return "Try tile" + (marked.length === 2 ? "s " : " ") + marked.map(i => i + 1).join(" and ") + ".";
     }
+    if (!moves.length && friend) return "Friend’s target · "+friend+" moves"+(requestedHard?" · Hard":"");
     if (!moves.length) return challenge ?? (hard ? "Hard mode · Each move must get closer." : "Change one letter to make a new word.");
     if (steps === 1) return "One move away!";
     const trend = steps === prev ? "Same distance" : steps < prev ? "Closer!" : "Longer route";
@@ -145,7 +154,7 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
     resetInput();
     setUndone(next.moves.length < moves.length);
     if (practice) {
-      saveLocal(practiceKey(length, replay), next);
+      saveLocal(practiceSlot, next);
     } else {
       const stored = loadGameState(length);
       if (stored?.date === day && stored.completed) {
@@ -154,6 +163,11 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
         return;
       }
       next = recordChain(puzzle, next, routes.some((r, i) => i > 0 && r?.length > routes[i - 1]?.length));
+    }
+    if(!practice && next.moves.length) {
+      const board=length===4?"4":"5";
+      if(next.moves.length===1) count("start",board);
+      if(next.completed) {keepResult(next);count("finish",board);}
     }
     setRound(next);
     if (next.completed) { setResult(true); setFresh(true); }
@@ -218,16 +232,18 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
   }
 
   const share = [
-    "Morph Chain " + (practice ? "Practice" : "#" + number) + " · " + length + " letters" + (hard ? " · Hard" : ""),
+    "Morph Chain " + (past ? "Archive #" + number : practice ? "Practice" : "#" + number) + " · " + length + " letters" + (hard ? " · Hard" : ""),
     moves.map(m => getHints(m.to, goal).map(h => h === "match" ? "🟩" : "⬜").join("")).join("\n"),
     (won ? moves.length + " moves" + (diamond ? " · 💎 Diamond" : "") : "Out of moves") + " · " + assistance,
     shareUrl("chain", length),
   ].join("\n");
 
+  const [,updateParams]=useSearchParams();
+  function setArchiveLength(n:ChainLength){updateParams(n===5?{length:"5",day}:{day},{replace:true});}
   const title = <div className="chain-heading">
     <span className="game-stamp"><Link2 /></span>
     <h1>Morph Chain</h1>
-    <span>{replay ? "Replay" : practice ? "Practice" : "#" + number}</span>
+    <span>{past ? "Archive #"+number : replay ? "Replay" : practice ? "Practice" : "#" + number}</span>
     {practice && <button className="tool" aria-label="New practice puzzle" onClick={newPractice}><Shuffle /></button>}
     <button className="tool" aria-label="How to play" onClick={() => help("chain")}><CircleHelp /></button>
   </div>;
@@ -251,7 +267,7 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
         <div className="chain-modes">
           {([4, 5] as const).map(n => {
             const saved = loadGameState(n);
-            return <button key={n} aria-pressed={length === n} onClick={() => n !== length && switchTo(n, practice)}>
+            return <button key={n} aria-pressed={length === n} onClick={() => n !== length && (past ? setArchiveLength(n) : switchTo(n, practice))}>
               {!practice && (n === 4 ? "Daily" : "Bonus")} <span>{n} letters</span>
               {!practice && saved?.date === day && saved.won && <Check />}
             </button>;
@@ -298,10 +314,10 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
               <Undo2 /> Undo
             </button>
             <button className={"subtle" + (hinted ? " show-word" : "")}
-              onClick={() => { if (sound) hintSound(); commit(askForHelp(puzzle, round, practice)); }}
-              disabled={!path || revealed || (!hinted && !practice && hintsUsed >= NUDGES)}>
+              onClick={() => { if (sound) hintSound(); commit(askForHelp(puzzle, round, practice && !past)); }}
+              disabled={!path || revealed || (!hinted && (!practice || past) && hintsUsed >= NUDGES)}>
               {hinted ? <Eye /> : <Lightbulb />}
-              {revealed ? "Shown" : hinted ? "Reveal" : practice ? "Nudge" : "Nudge " + (NUDGES - hintsUsed)}
+              {revealed ? "Shown" : hinted ? "Reveal" : practice && !past ? "Nudge" : "Nudge " + (NUDGES - hintsUsed)}
             </button>
             <button className="primary" onClick={submit} disabled={!canSubmit}>Submit <ArrowRight /></button>
           </div>
@@ -329,12 +345,13 @@ function ChainBoard({ length, day, number, practice, replay, switchTo, shuffle, 
       title={!won ? "Out of moves" : diamond ? "Diamond chain!" :
         practice ? "Chain complete!" : length === 4 ? "Daily complete!" : "Bonus complete!"}
       summary={(won ? "Solved in " + moves.length + (originalTarget ? " moves · Original target " : " moves · Best ") + baseline : "One route to " + goal) +
-        (practice ? " · Practice" : "")} share={share} awards={practice ? [] : round.awards} fresh={fresh} close={() => { setResult(false); setFresh(false); }}>
+        (past ? " · Archive" : practice ? " · Practice" : "")} info={{board:length===4?"4":"5",day,daily:!practice,past,score:moves.length,won,hard,targetHard:requestedHard,target:friend}} share={share} awards={practice ? [] : round.awards} fresh={fresh} close={() => { setResult(false); setFresh(false); }}>
       <b className="assistance">{assistance}</b>
       {comparison && <p className="replay-note">{comparison}</p>}
       <p className="example">{(won ? words : [puzzle.startWord, ...(routes[0] ?? [])]).join(" → ")}</p>
       {!practice && <NextDaily day={day} current={length} won={won} />}
-      {practice && <button className="primary" onClick={newPractice}><Shuffle /> New practice puzzle</button>}
+      {past && <button className="primary" onClick={()=>switchTo(length,false)}>Play today’s Chain</button>}
+      {practice && !past && <button className="primary" onClick={newPractice}><Shuffle /> New practice puzzle</button>}
       <button className="subtle replay-button" onClick={() => shuffle(puzzle.puzzleIndex, true)}>
         <RotateCcw /><span>{practice ? "Play again" : "Replay in practice"}
           {!practice && challenge && <small>{challenge}</small>}</span>

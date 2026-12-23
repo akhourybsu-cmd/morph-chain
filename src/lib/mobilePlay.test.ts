@@ -69,9 +69,9 @@ describe("Timing and sharing", () => {
   });
 
   it("shares public addresses without a local app URL or any answer", () => {
-    expect(shareUrl("chain", 5)).toBe("https://morph-games.lovable.app/chain?length=5");
-    expect(shareUrl("chain", 4)).toBe("https://morph-games.lovable.app/chain");
-    expect(shareUrl("grid")).toBe("https://morph-games.lovable.app/grid");
+    expect(shareUrl("chain", 5)).toBe("https://www.morphchaingame.com/chain?length=5");
+    expect(shareUrl("chain", 4)).toBe("https://www.morphchaingame.com/chain");
+    expect(shareUrl("grid")).toBe("https://www.morphchaingame.com/grid");
   });
 });
 describe("Daily play and preferences", () => {
