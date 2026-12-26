@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Check, Eye, Moon, Play, Sparkles, Volume2 } from "lucide-react";
+import { BarChart3, Check, Eye, Moon, Play, Sparkles, Volume2 } from "lucide-react";
 import type { Preference, Preferences } from "@/lib/preferences";
 import { localData } from "@/lib/localData";
 import { previewSound } from "@/lib/gameAudio";
+import { isAdmin } from "@/lib/admin";
 import { Modal } from "./Club";
 
 const options = [
@@ -13,12 +14,19 @@ const options = [
   { key: "reduce", title: "Reduce motion", description: "Skip tile, button and badge animations.", Icon: Sparkles },
 ] as const;
 
-export default function PreferencesPanel({ values, toggle, volume, onVolume, close }: {
+export default function PreferencesPanel({ values, toggle, volume, onVolume, close, playerId }: {
   volume: number; onVolume: (level: number) => void;
-  values: Preferences; toggle: (key: Preference) => void; close: () => void;
+  values: Preferences; toggle: (key: Preference) => void; close: () => void; playerId?: string;
 }) {
   const [motion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)"));
   const [system, setSystem] = useState(motion.matches);
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    let current = true;
+    setAdmin(false);
+    if (playerId) isAdmin(playerId).then(yes => { if (current) setAdmin(yes); });
+    return () => { current = false; };
+  }, [playerId]);
   useEffect(() => {
     const update = () => setSystem(motion.matches);
     motion.addEventListener("change", update);
@@ -47,6 +55,7 @@ export default function PreferencesPanel({ values, toggle, volume, onVolume, clo
     <p className="muted settings-note" role="status">{localData.isTemporary()
       ? "Changes may only last in this tab. Back up badges in Stats before leaving."
       : "Saved in this browser for both games."}</p>
+    {admin && <Link className="primary settings-admin" to="/admin" onClick={close}><BarChart3 /> Admin console</Link>}
     <div className="stats-help">
       <Link to="/week#reminder" onClick={close}>Daily reminder</Link>
       <Link to="/support" onClick={close}>Help & support</Link>

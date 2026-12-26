@@ -1074,6 +1074,8 @@ svg { display: block; flex-shrink: 0; }
 .preferences button[aria-checked=true] i::before { background: var(--ink); }
 .preferences i svg { width: 15px; color: var(--ink); stroke-width: 3; }
 .settings-note { text-align: center; margin: 16px 0 4px; }
+.settings-admin { margin-top: 14px; min-height: 46px; font-size: 16px; text-decoration: none; }
+.settings-admin svg { width: 19px; }
 [data-cues=more] .letter.match::after {
   left: auto; right: 6%; top: 5%; width: 6px; height: 10px; background: none;
   border: solid var(--ink); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); border-radius: 0;

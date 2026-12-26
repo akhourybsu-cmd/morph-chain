@@ -103,7 +103,7 @@ function App() {
         </ProgressGate>
       </Suspense>
       <Suspense fallback={<div className="loading" role="status">Opening panel…</div>}>
-      {panel === "settings" && <PreferencesPanel values={values} toggle={toggle} volume={volume}
+      {panel === "settings" && <PreferencesPanel playerId={account.user?.id} values={values} toggle={toggle} volume={volume}
         onVolume={v => setVolume(saveVolume(v))} close={() => setPanel(null)} />}
       {panel === "stats" && <Stats day={day} close={() => setPanel(null)} account={openPlayer}
         player={account.user ? syncText[account.status] : null} />}
