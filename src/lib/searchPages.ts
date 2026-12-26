@@ -5,13 +5,20 @@ export const pages: Record<string, Page> = {
     title: "Morph Games – Free Daily Word Puzzles",
     heading: "Free daily word puzzles",
     summary:
-      "Play Morph Chain and Morph Grid free in your browser. Two word ladders and a color-changing word search reset every midnight Eastern. No signup needed.",
+      "Play Morph Chain and Morph Grid free in your browser. Try daily word ladders, a color-changing word search and picture clues in Morph Chain Kids. No signup needed.",
   },
   "/chain": {
     title: "Morph Chain – Free Daily Word Ladder Game",
     heading: "Morph Chain",
     summary:
       "Turn the start word into the goal one letter at a time. Try the four-letter daily word ladder, five-letter bonus and Hard mode. Can you find the shortest route?",
+    art: "chain",
+  },
+  "/kids": {
+    title: "Morph Chain Kids – Free Picture Word Ladders",
+    heading: "Morph Chain Kids",
+    summary:
+      "Solve three-letter word ladders with pictures and riddles. Try a daily puzzle or free play, get hints and collect animal stickers. No timer or sign-in.",
     art: "chain",
   },
   "/grid": {
@@ -75,10 +82,15 @@ export const pages: Record<string, Page> = {
   },
 };
 
+// Use the same path before account startup as after static URL normalization.
+export const pagePath = (pathname: string) =>
+  pathname.toLowerCase().replace(/(?:\/index)?\.html$/, "").replace(/\/+$/, "") || "/";
+
 export const navigation = [
   ["/", "Daily games"],
   ["/chain", "Morph Chain"],
   ["/grid", "Morph Grid"],
+  ["/kids", "Morph Chain Kids"],
   ["/how-to-play", "How to play"],
   ["/strategy", "Strategy"],
   ["/archive", "Archive"],

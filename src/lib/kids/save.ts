@@ -1,0 +1,54 @@
+import { localData } from "../localData";
+import { readLocal, saveLocal } from "../records";
+import { puzzle } from "./game";
+import { friends, type Word } from "./words";
+
+// Only positions are stored. The words and choices are always rebuilt from
+// the reviewed deck. Daily and free play have separate, bounded slots.
+export const kidsKey = "morph.kids.v1.";
+const slot = (free: boolean) => kidsKey + (free ? "free" : "today");
+type Position = { day: string; index: number; step: number };
+
+export function openPuzzle(day: string, free: boolean) {
+  const saved = readLocal<Position>(slot(free));
+  const current = saved?.day === day;
+  const index = !free
+    ? 0
+    : current && Number.isSafeInteger(saved.index) && saved.index > 0 && saved.index < 1e9
+      ? saved.index
+      : 1;
+  const trail = puzzle(day, index);
+  const step =
+    current &&
+    saved.index === index &&
+    Number.isInteger(saved.step) &&
+    saved.step >= 0 &&
+    saved.step < trail.length
+      ? saved.step
+      : 0;
+  return { day, index, trail, step };
+}
+
+export type Round = ReturnType<typeof openPuzzle>;
+
+export function remember({ day, index, step }: Round) {
+  saveLocal(slot(index > 0), { day, index, step });
+  saveLocal(kidsKey + "mode", index ? day : null);
+}
+
+export function resume(day: string) {
+  return openPuzzle(day, readLocal(kidsKey + "mode") === day);
+}
+
+export function newFreePlay(day: string) {
+  const old = openPuzzle(day, true);
+  const index = old.index >= 999999999 ? 1 : old.index + 1;
+  return { day, index, trail: puzzle(day, index), step: 0 };
+}
+
+// One flag per friend makes repeat wins and concurrent tabs harmless.
+export const stickerBook = () => friends.filter((word) => localData.getItem(kidsKey + word) === "1");
+export function collect(word: Word) {
+  if (friends.includes(word)) localData.setItem(kidsKey + word, "1");
+  return stickerBook();
+}

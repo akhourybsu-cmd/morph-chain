@@ -66,7 +66,7 @@ export function directNewVisitors() {
   if (
     !forwardsVisitors(location.hostname) ||
     location.hash ||
-    !/^\/(chain|grid|how-to-play|strategy|archive|support|privacy|share)?\/?$/.test(location.pathname)
+    !/^\/(chain|grid|kids|how-to-play|strategy|archive|support|privacy|share)?\/?$/.test(location.pathname)
   )
     return;
   if (

@@ -1,0 +1,201 @@
+/* The picture, current word and answer buttons share one reading order.
+   Keep that order in landscape, with the clue beside the tiles. */
+.kids-page {
+  --space: clamp(10px, 2.1dvh, 22px);
+  --tile: min(21vw, 10.8dvh, 91px);
+  --picture: min(25vw, 13.4dvh, 118px);
+  width: min(92%, 544px);
+  margin: 0 auto;
+  text-align: center;
+  padding: clamp(12px, 4dvh, 44px) 0 10px;
+}
+.kids-page h1, .kids-controls, .kids-trail, .open-book, .kids-word, .kids-choices,
+.kids-clue, .kids-hint, .kids-listen, .kids-skip, .kids-prize {
+  display: flex; align-items: center; justify-content: center;
+}
+.kids-page h1 {
+  font-size: clamp(29px, 7.9vw, 46px); gap: .22em; margin-bottom: var(--space);
+}
+.kids-page h1 span {
+  background: var(--gold); color: var(--ink); padding: .08em .25em .13em; font-size: .82em;
+  transform: rotate(5deg); border: var(--border); border-radius: .33em; box-shadow: 2px 3px var(--edge);
+}
+.kids-cat { width: 1.38em; transform: rotate(-9deg); }
+.kids-controls { justify-content: space-between; gap: 6px; margin-bottom: calc(var(--space) * .85); }
+.kids-controls .tabs { padding: 3px; }
+.kids-controls .tabs button, .open-book {
+  min-height: 40px; padding: 0 clamp(7px, 2.1vw, 16px); gap: 6px;
+  font: 700 clamp(14px, 3.9vw, 17px)/1 var(--heavy); white-space: nowrap;
+}
+.open-book {
+  background: var(--surface); border: 1.8px solid var(--text); border-radius: 30px;
+  min-height: 44px; box-shadow: 0 2px var(--edge);
+}
+.open-book svg { fill: var(--lilac); color: var(--ink); width: 19px; }
+.open-book b { font-size: .88em; color: var(--muted); }
+.kids-board {
+  background: var(--surface); border: 3px solid var(--ink); overflow: hidden;
+  border-radius: 27px; box-shadow: 4px 6px var(--edge), 0 18px 30px var(--board-shadow);
+}
+.kids-trail {
+  background: radial-gradient(#20244417 1px, transparent 1.5px) 0 0 / 8px 8px, var(--mint);
+  border-bottom: var(--border); padding: clamp(11px, 1.9dvh, 18px) 3px; color: var(--ink);
+  box-shadow: inset 0 4px #fff5;
+}
+.kids-trail b {
+  display: grid; place-items: center; font: 800 clamp(13px, 4vw, 21px)/1 var(--heavy);
+  background: #ffffff54; border-radius: .55em; border: 2px dashed #1d1c2b66; height: 2em; width: 3.38em;
+}
+.kids-trail .goal, .kids-trail .here, .kids-trail .found {
+  background: #fffefa; border: 2px solid var(--ink); box-shadow: 0 2px var(--ink);
+}
+.kids-trail .goal { background: var(--gold); }
+.kids-trail .here { color: white; background: var(--ink); animation: bloom .25s; }
+.kids-trail svg { width: clamp(11px, 3.8vw, 24px); stroke-width: 3; }
+.kids-clue {
+  gap: clamp(14px, 5vw, 28px); padding: var(--space) 6%; text-align: left;
+  min-height: calc(var(--picture) + var(--space) * 2);
+}
+.kids-clue p { max-width: 14ch; text-wrap: balance; font: 750 clamp(20px, 5.55vw, 29px)/1.12 var(--heavy); letter-spacing: -.018em; }
+.kids-picture, .kids-prize span, .kids-book li span {
+  font-family: "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
+}
+.kids-picture, .kids-prize span {
+  display: grid; flex: none; place-items: center; position: relative; aspect-ratio: 1;
+  width: var(--picture); font-size: calc(var(--picture) * .65); line-height: 1;
+  border-radius: 50%; background: #fff0b6; animation: bloom .32s;
+}
+.kids-picture::before, .kids-picture::after {
+  content: ""; position: absolute; width: 24%; height: 24%; left: -6%; top: 3%;
+  clip-path: polygon(50% 0,63% 35%,100% 50%,63% 64%,50% 100%,36% 64%,0 50%,36% 35%);
+  background: #f5ad0c;
+}
+.kids-picture::after { left: 85%; top: 70%; background: #9e7ee8; }
+.kids-listen { gap: 6px; color: var(--muted); min-height: 40px; font-size: 15px; }
+.kids-word, .kids-choices { gap: calc(var(--tile) * .17); }
+.kids-word b, .kids-choices button {
+  width: var(--tile); height: var(--tile); display: grid; place-items: center;
+  border-radius: calc(var(--tile) * .22); position: relative;
+  font: 850 calc(var(--tile) * .59)/1 var(--heavy);
+}
+.kids-word b { background: var(--paper); border: 2px solid var(--line); }
+.kids-word .swap { background: var(--gold); color: var(--ink); border: var(--border); }
+.kids-word .swap::after {
+  content: ""; position: absolute; border-radius: 10px;
+  bottom: 9%; width: 46%; height: 5%; background: var(--ink);
+}
+.kids-feedback {
+  margin: var(--space) auto; padding-inline: 6px; font-size: clamp(16px, 4.65vw, 20px);
+  font-weight: 700; line-height: 1.3;
+}
+.kids-choices button {
+  height: calc(var(--tile) * .86); background: var(--lilac); color: var(--ink); border: var(--border);
+  box-shadow: inset 0 4px #ffffff5c, 0 5px var(--edge);
+  transition: transform .12s, background .14s;
+}
+.kids-choices button.tried { background: var(--line); color: var(--muted); transform: translateY(3px); box-shadow: 0 2px var(--edge); }
+.kids-choices .show-answer { background: var(--mint); animation: bloom .35s; }
+.kids-choices .show-answer svg {
+  position: absolute; width: 27px; height: 27px; top: -9px; right: -7px;
+  background: var(--ink); border-radius: 50%; color: white; padding: 4px; stroke-width: 3;
+}
+.kids-hint, .kids-skip {
+  gap: 7px; min-height: 44px; padding: 0 17px; border-radius: 24px; font: 680 17px var(--heavy);
+}
+.kids-hint { margin: calc(var(--space) + 5px) auto var(--space); background: var(--paper); border: 1.6px solid var(--line); }
+.kids-hint .lucide-lightbulb { stroke: var(--ink); }
+.kids-actions { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.kids-actions .kids-hint { margin-inline: 0; }
+.kids-skip { padding-inline: 8px; font-size: 15px; color: var(--muted); }
+.kids-skip svg { width: 16px; }
+.kids-win { padding: calc(var(--space) * 2) 6% 3px; }
+.kids-prize { gap: 4%; }
+.kids-prize span {
+  width: calc(var(--picture) * 1.2); font-size: calc(var(--picture) * .85);
+  background: var(--gold); border: 3px solid var(--ink); transform: rotate(-7deg);
+  box-shadow: 0 0 0 5px white, 3px 6px 0 5px var(--ink); animation: bloom .48s;
+}
+.kids-prize svg { width: clamp(27px, 10vw, 54px); height: auto; fill: var(--gold); color: var(--ink); transform: rotate(-18deg); }
+.kids-prize svg:last-child { transform: rotate(18deg); }
+.kids-win h2 { margin: calc(var(--space) + 12px) auto 6px; font-size: clamp(27px, 8vw, 41px); }
+.kids-win p { font-size: 18px; font-weight: 600; }
+.kids-win .primary { margin: calc(var(--space) * 1.45) auto 0; width: min(100%, 295px); background: var(--mint); border: var(--border); color: var(--ink); box-shadow: 0 4px var(--edge); }
+.kids-win .primary:hover { background: #a7f6d6; }
+.kids-book ul { display: grid; grid-template-columns: repeat(4, 1fr); padding: 0; list-style: none; gap: 12px 8px; }
+.kids-book li { display: grid; align-content: center; gap: 5px; min-height: 75px; font: 810 14px var(--heavy); border: 2px dashed var(--line); border-radius: 14px; color: var(--muted); }
+.kids-book li span { font-size: clamp(24px,8.8vw,36px); }
+.kids-book .collected { border: 2px solid var(--ink); background: #fff0b6; color: var(--ink); box-shadow: 1px 3px var(--edge); }
+@media (hover: hover) {
+  .kids-choices button:not(.tried):hover { transform: translateY(-3px); }
+  .kids-hint:hover, .open-book:hover { border-color: var(--text); background: var(--line); }
+  .kids-skip:hover, .kids-listen:hover { text-decoration: underline; }
+}
+.kids-choices button:active { transform: translateY(4px); box-shadow: 0 1px var(--edge); }
+@media (max-width: 420px) {
+  .kids-controls .tabs svg { display: none; }
+  .kids-controls .tabs button { padding: 0 8px; }
+  .kids-controls .open-book { padding: 0 9px; gap: 4px; }
+  .kids-controls .tabs { gap: 0; }
+}
+@media (max-width: 355px) {
+  .kids-controls .open-book svg { display: none; }
+  .kids-trail svg { width: 11px; }
+}
+@media (min-width: 501px) and (min-height: 761px) and (max-height: 840px) {
+  .kids-page { padding-top: 17px; --space: 14px; }
+}
+@media (max-height: 760px) {
+  .kids-page { --space: 11px; padding-top: 14px; --tile: min(20vw, 10.4dvh); }
+  .kids-page h1 { font-size: clamp(25px, 7vw, 36px); }
+  .kids-picture { --picture: min(22vw, 12dvh); }
+  .kids-clue p { font-size: clamp(18px, 4.7vw, 24px); }
+}
+@media (max-height: 650px) {
+  .kids-page { --space: 8px; --picture: 11dvh; padding-top: 9px; }
+  .kids-clue { padding: 8px 5%; }
+  .kids-controls .tabs button { min-height: 35px; }
+  .kids-hint { margin-bottom: 6px; }
+}
+@media (min-width: 530px) and (max-height: 570px) {
+  .kids-page { width: min(94%, 780px); position: relative; --space: 8px; --tile: clamp(46px, 12.6dvh, 68px); }
+  .kids-page h1 { position: absolute; top: 17px; left: 0; font-size: clamp(20px, 3.7vw, 28px); }
+  .kids-controls { justify-content: end; }
+  .kids-controls .tabs button, .kids-controls .open-book { font-size: 14px; padding: 0 8px; min-height: 37px; }
+  .kids-controls .tabs svg { display: none; }
+  .kids-board { display: grid; grid-template-columns: 45% 55%; border-radius: 18px; }
+  .kids-trail, .kids-win { grid-column: 1/-1; }
+  .kids-trail { padding: 7px; }
+  .kids-trail b { font-size: 15px; }
+  .kids-clue { flex-direction: column; gap: 7px; text-align: center; }
+  .kids-picture { --picture: min(21dvh, 97px); }
+  .kids-listen { margin: auto; }
+  .kids-choices button { min-height: 44px; }
+  .kids-clue p { max-width: 22ch; font-size: 19px; }
+  .kids-play { padding: 9px 0 0; }
+  .kids-hint { min-height: 36px; font-size: 15px; margin-top: 12px; }
+  .kids-skip { min-height: 40px; font-size: 14px; }
+  .kids-win { display: grid; grid-template-columns: 1fr 1fr; align-items: center; padding: 15px; }
+  .kids-prize { grid-row: 1/4; --picture: 23dvh; }
+  .kids-win h2 { margin: 0; }
+  .kids-win .primary { min-height: 42px; margin-top: 8px; }
+}
+@media (min-width: 530px) and (max-width: 700px) and (max-height: 570px) {
+  .kids-controls .open-book svg, .kids-cat { display: none; }
+  .kids-controls { gap: 4px; }
+}
+@media (min-width: 530px) and (max-height: 360px) {
+  .kids-page { padding-block: 3px 5px; }
+  .kids-page h1 { top: 8px; }
+  .kids-controls { margin-bottom: 4px; }
+  .kids-controls .tabs { padding: 1px; }
+  .kids-controls .tabs button { min-height: 32px; }
+  .kids-trail { padding: 4px; }
+  .kids-clue { padding-block: 3px; gap: 3px; }
+  .kids-clue p { font-size: 17px; }
+  .kids-picture { --picture: 54px; }
+  .kids-play { padding-top: 6px; }
+  .kids-feedback { font-size: 16px; margin: 4px 0; }
+  .kids-hint { margin-block: 8px 3px; }
+  .kids-win { padding: 7px; }
+  .kids-win p { font-size: 15px; }
+}

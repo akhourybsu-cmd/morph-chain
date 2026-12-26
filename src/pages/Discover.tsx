@@ -79,7 +79,7 @@ function Rules() {
   return (
     <>
       <p>
-        Two games, three puzzles. Play free without an account. Everyone gets the same new boards at midnight
+        Play free without an account. Everyone gets the same new boards at midnight
         Eastern.
       </p>
       <section className="guide-box chain">
@@ -100,6 +100,12 @@ function Rules() {
           <li><strong>CARD → WARD:</strong> replace the first letter, C, with W.</li>
           <li><strong>WARD → WARM:</strong> replace the fourth letter, D, with M to reach the goal.</li>
         </ol>
+        <h3>Picture clues for early readers</h3>
+        <p>
+          In <Link className="guide-link" reloadDocument to="/kids">Morph Chain Kids</Link>, solve a riddle
+          by swapping the marked letter. Pick from three letters to make the word in the picture.
+          Finish the chain to earn an animal sticker. Hints and extra tries are free.
+        </p>
         <h3>Four letters, five letters and Hard mode</h3>
         <p>
           The daily board uses four-letter words. The five-letter bonus gives you one Double Swap after three

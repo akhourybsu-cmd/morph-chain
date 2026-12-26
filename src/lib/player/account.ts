@@ -1,4 +1,5 @@
 import { createClient, type User } from "@supabase/supabase-js";
+import { pagePath } from "../searchPages";
 import { getEasternDateString } from "../dateUtils";
 import { localData, playerKey, setPlayerScope } from "../localData";
 import { playerStore } from "./cloud";
@@ -9,7 +10,10 @@ import { snapshot, type Snapshot } from "./progress";
 // memory when a private browsing session denies access to localStorage.
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-export const client = url && key ? createClient(url,key) : null;
+// Kids links load their own document in both directions. Don't open a
+// parent's saved session, even when the static host serves /kids/index.html.
+const kids = typeof location !== "undefined" && pagePath(location.pathname) === "/kids";
+export const client = url && key && !kids ? createClient(url,key) : null;
 export type Status = "starting" | "guest" | "saving" | "synced" | "waiting";
 export const syncText = {
   starting:"Checking account…", guest:"Guest · This device", saving:"Syncing progress…",

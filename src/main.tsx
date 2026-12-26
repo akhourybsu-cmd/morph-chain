@@ -8,15 +8,17 @@ import "./play.css";
 import "./finish.css";
 
 import "./discover.css";
-import { pages } from "./lib/searchPages";
+import { pages, pagePath } from "./lib/searchPages";
 
-const path = location.pathname.toLowerCase().replace(/(?:\/index)?\.html$/, "").replace(/\/+$/, "") || "/";
+const path = pagePath(location.pathname);
 if (path !== location.pathname && Object.prototype.hasOwnProperty.call(pages, path)) {
   history.replaceState(history.state, "", path + location.search + location.hash);
 }
 
 if (!directNewVisitors()) {
-  beginVisit();
-  recoverAwards(getEasternDateString());
+  if (path !== "/kids") {
+    beginVisit();
+    recoverAwards(getEasternDateString());
+  }
   createRoot(document.getElementById("root")!).render(<App />);
 }

@@ -21,6 +21,7 @@ const SharePuzzle=lazy(()=>import("./pages/SharePuzzle"));
 const Friends=lazy(()=>import("./pages/Friends"));
 const Admin = lazy(() => import("./pages/Admin"));
 const Chain = lazy(() => import("./pages/Index"));
+const Kids = lazy(() => import("./pages/Kids"));
 const Grid = lazy(() => import("./pages/MorphGrid"));
 
 function App() {
@@ -89,6 +90,7 @@ function App() {
         <Routes key={account.version}>
           <Route path="/" element={<GameSelector {...props} />} />
           <Route path="/chain" element={<Chain key={day} {...props} />} />
+          <Route path="/kids" element={<Kids key={day} day={day} sound={sound} volume={volume} />} />
           <Route path="/grid" element={<Grid key={day} {...props} />} />
           {["/how-to-play","/strategy","/archive","/week"].map(path=>
             <Route key={path} path={path} element={<Discover key={path+day} day={day}/>}/>)}
