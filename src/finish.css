@@ -336,3 +336,4 @@ body {
 @media (max-width: 330px) {
   .mast .logo { font-size: 0; }
 }
+.player-form .player-admin { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; font-weight: 730; }

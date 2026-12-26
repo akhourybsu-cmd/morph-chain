@@ -8,14 +8,15 @@ export default function Help({ privacy = false }: { privacy?: boolean }) {
     <Link to="/" className="back-games"><ArrowLeft /> Games</Link>
     <h1>{title}</h1>
     {privacy ? <>
-      <p>Effective December 23, 2026 · Morph Games</p>
+      <p>Effective December 26, 2026 · Morph Games</p>
       <h2>Playing and saving</h2>
       <p>Morph Chain and Morph Grid work without an account. As a guest, your moves, words, hints, scores, streaks and badges are saved in this browser. Settings, practice and replays stay on this device.</p>
       <p>You can create an account with an email and password. Supabase handles sign-in and stores your account and daily progress. Saved progress includes dates, moves, words, hints, timestamps, scores, stats and badges so you can resume on other devices. Your browser stores a session and a local copy of your progress. We don’t use puzzle history for advertising.</p>
       <p>When creating an account you can choose to copy existing guest progress. Signing in to an existing account keeps guest records separate. Sign out before sharing your device.</p>
       <h2>Website and external services</h2>
       <p>When you load the website, our hosting provider, Lovable, receives web requests that can include your IP address, browser details and the pages requested.</p>
-      <p>To see which links help players find a game, we count visits, daily starts and finishes, shares, card exports and return visits by day, board and source category. Our counters store totals without names, account IDs, puzzle answers or full referral URLs. Browser date markers help avoid double counting. Do Not Track and Global Privacy Control turn off these counters.</p>
+      <p>To see which links help players find a game, we count visits, daily starts and finishes, shares, card exports and return visits by day, board and source category. Our counters store totals without names, account IDs, puzzle answers or full referral URLs. Browser date markers help avoid double counting.</p>
+      <p>To learn how the games are played, we also keep a record of each board that is opened: the game, mode and puzzle date, number of moves, undos, hints and rejected words, the result, time taken, whether it was a phone, tablet or computer, and whether you were signed in. It never includes your name, account ID, the words you played or an identifier for you or your device. To tell new players from returning ones, your browser remembers the first and last days you played and adds those dates to the record. Only Morph Games administrators can see these records. Do Not Track and Global Privacy Control turn off both the counters and these records.</p>
       <h2>Sharing is optional</h2>
       <p>Challenge links can include a date, game, difficulty and target score. Cards show the result or puzzle you choose. Calendar reminders are files you add and remove in your calendar. Weekly recaps use your saved results.</p>
       <p>Signed-in daily results contribute to anonymous comparisons after at least 20 other comparable finishes. Joining a private leaderboard shares your chosen nickname, current daily scores and difficulty with other members. Anyone with the invitation can join. Leave the group to remove your membership and scores from its board.</p>

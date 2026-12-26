@@ -985,6 +985,97 @@ export type Database = {
         }
         Relationships: []
       }
+      morph_attempts: {
+        Row: {
+          best: number | null
+          board: string
+          device: string
+          finished_at: string | null
+          first_day: string | null
+          hard: boolean
+          hints: number
+          id: string
+          mode: string
+          moves: number
+          opened_at: string
+          opened_on: string
+          played_at: string | null
+          played_on: string | null
+          prev_any: string | null
+          prev_board: string | null
+          prev_game: string | null
+          puzzle_day: string | null
+          rejected: number
+          rev: number
+          reveals: number
+          score: number | null
+          seconds: number | null
+          signed_in: boolean
+          undos: number
+          unknown_words: number
+          won: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          best?: number | null
+          board: string
+          device: string
+          finished_at?: string | null
+          first_day?: string | null
+          hard?: boolean
+          hints?: number
+          id: string
+          mode: string
+          moves?: number
+          opened_at?: string
+          opened_on: string
+          played_at?: string | null
+          played_on?: string | null
+          prev_any?: string | null
+          prev_board?: string | null
+          prev_game?: string | null
+          puzzle_day?: string | null
+          rejected?: number
+          rev?: number
+          reveals?: number
+          score?: number | null
+          seconds?: number | null
+          signed_in?: boolean
+          undos?: number
+          unknown_words?: number
+          won?: boolean
+        }
+        Update: {
+          best?: number | null
+          board?: string
+          device?: string
+          finished_at?: string | null
+          first_day?: string | null
+          hard?: boolean
+          hints?: number
+          id?: string
+          mode?: string
+          moves?: number
+          opened_at?: string
+          opened_on?: string
+          played_at?: string | null
+          played_on?: string | null
+          prev_any?: string | null
+          prev_board?: string | null
+          prev_game?: string | null
+          puzzle_day?: string | null
+          rejected?: number
+          rev?: number
+          reveals?: number
+          score?: number | null
+          seconds?: number | null
+          signed_in?: boolean
+          undos?: number
+          unknown_words?: number
+          won?: boolean
+        }
+        Relationships: []
+      }
       morph_members: {
         Row: {
           club: string
@@ -1955,9 +2046,18 @@ export type Database = {
         Args: { p_invite?: string; p_name: string }
         Returns: string
       }
+      morph_log: { Args: { p: Json }; Returns: undefined }
       morph_percentile: {
         Args: { p_board: string; p_day: string }
         Returns: number
+      }
+      morph_play_report: {
+        Args: { p_days?: number; p_game?: string }
+        Returns: Json
+      }
+      morph_play_summary: {
+        Args: { p_from: string; p_scope: string; p_to: string }
+        Returns: Json
       }
       morph_scores: {
         Args: { p_board: string; p_club: string }

@@ -8,6 +8,34 @@
       "when": 1798036733248,
       "tag": "0000_tighten_open_access_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798304760984,
+      "tag": "0001_play_attempts_and_admin_report",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798304964066,
+      "tag": "0002_admin_read_policies_once_per_query",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798305046028,
+      "tag": "0003_keep_unknown_values_empty_in_play_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798305100556,
+      "tag": "0004_close_direct_access_to_play_records",
+      "breakpoints": true
     }
   ]
 }

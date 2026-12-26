@@ -55,10 +55,26 @@ export function sourceOf(query: string, referrer: string) {
 }
 let source = "direct";
 // Only coarse totals. No stored identifiers, raw referrers, invitations or words.
-function enabled() {
+const skipKey = "morph.skipCounts";
+export function skipsCounts() {
+  try {
+    return localStorage.getItem(skipKey) === "true";
+  } catch {
+    return false;
+  }
+}
+export function setSkipsCounts(skip: boolean) {
+  try {
+    localStorage.setItem(skipKey, String(skip));
+  } catch {
+    /* Without storage the choice lasts for this page only. */
+  }
+}
+export function enabled() {
   return (
     client &&
     typeof window !== "undefined" &&
+    !skipsCounts() &&
     navigator.doNotTrack !== "1" &&
     !(navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl &&
     ["www.morphchaingame.com", "morphchaingame.com", "morph-games.lovable.app"].includes(location.hostname)
@@ -77,7 +93,7 @@ export function count(action: Metric, board: Board | "site" = "site") {
   void Promise.resolve(client.rpc("morph_count", { channel: source, action, board })).catch(() => {});
 }
 export function beginVisit() {
-  if (!enabled()) return;
+  if (!enabled() || location.pathname.startsWith("/admin")) return;
   source = sourceOf(location.search, document.referrer);
   try {
     const today = getEasternDateString();

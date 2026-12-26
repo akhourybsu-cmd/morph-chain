@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Check, Cloud, CloudOff, Eye, EyeOff, LogOut, RefreshCw, Trophy, UserRound } from "lucide-react";
+import { ArrowRight, BarChart3, Check, Cloud, CloudOff, Eye, EyeOff, LogOut, RefreshCw, Trophy, UserRound } from "lucide-react";
 import { authenticate, syncText, pendingSaves, refreshPlayer, signOut, type Account, type Mode } from "@/lib/player/account";
+import { isAdmin } from "@/lib/admin";
 import { hasPlay, snapshot } from "@/lib/player/progress";
 import { Modal } from "./Club";
 
@@ -29,6 +30,14 @@ export default function AccountPanel({ account, initial, day, close, stats }: {
   const [notice,setNotice]=useState("");
   const [copy,setCopy]=useState(true);
   const {user,status}=account;
+  const [admin,setAdmin]=useState(false);
+  const playerId=user?.id;
+  useEffect(()=>{
+    let current=true;
+    setAdmin(false);
+    if (playerId) isAdmin(playerId).then(yes=>{ if (current) setAdmin(yes); });
+    return ()=>{ current=false; };
+  },[playerId]);
   const creating=mode==="create";
   const resetting=mode==="reset";
   const newPassword=creating || resetting;
@@ -76,6 +85,7 @@ export default function AccountPanel({ account, initial, day, close, stats }: {
           <div><b>{progress.grid.bestColorScore || "—"}</b>Grid best</div>
         </div>}
         <button className="primary" onClick={stats} disabled={account.restoring}><Trophy /> Stats &amp; achievements</button>
+        {admin && <Link className="player-link player-admin" to="/admin" onClick={close}><BarChart3 /> Admin console</Link>}
         <button className="player-link" onClick={()=>change("reset")}>Change password</button>
         {pendingSaves() && <p className="muted">Unsynced moves will retry when you sign in here again.</p>}
         <button className="subtle" disabled={busy} onClick={logout}><LogOut /> Sign out</button>

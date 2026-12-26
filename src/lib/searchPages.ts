@@ -67,6 +67,12 @@ export const pages: Record<string, Page> = {
     summary: "Your last seven days of daily puzzles.",
     private: true,
   },
+  "/admin": {
+    title: "Admin Console | Morph Games",
+    heading: "Admin console",
+    summary: "Gameplay numbers for the Morph Games team.",
+    private: true,
+  },
 };
 
 export const navigation = [

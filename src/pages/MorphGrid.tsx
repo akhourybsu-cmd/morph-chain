@@ -10,6 +10,7 @@ import { loadDictionary, isDictionaryLoaded } from "@/lib/grid/dictionary";
 import { hintSound } from "@/lib/gameAudio";
 import { playBacktrack, playInvalidMove, playTileSelect, playWordSubmit } from "@/lib/grid/audioManager";
 import { playWin, playLose } from "@/lib/chain/audioManager";
+import { trackAttempt } from "@/lib/attempts";
 import { count, keepResult } from "@/lib/engagement";
 import { edition, parseRound, shareUrl } from "@/lib/links";
 import { crossedTiles, traceTile, type GridPoint } from "@/lib/grid/trace";
@@ -65,6 +66,10 @@ export default function GridPage(props: PlayProps) {
     change={change} shuffle={shuffle} retry={retry} dailyScore={replay ? daily.score : undefined} />;
 }
 
+const playFacts = (r: GridRound) => ({
+  moves: r.moves, finished: r.isEnded, won: r.isWin, score: r.rules === "colors" ? r.score : undefined, hints: r.hintsUsed,
+});
+
 function GridBoard({ day, number, past, friend, sound, help, practice, change, shuffle, retry, dailyScore }: PlayProps & {
   past:boolean; friend?:number; practice: boolean; change: (practice: boolean) => void; shuffle: () => void; retry: () => void; dailyScore?: number;
 }) {
@@ -79,6 +84,11 @@ function GridBoard({ day, number, past, friend, sound, help, practice, change, s
     return openGrid(practice && !replay && !past ? saved?.dailySeed ?? newSeed() : day, saved);
   });
   const [clock] = useState(() => roundClock(round, round.moves, practice ? undefined : { day, board: "grid" }));
+  const [attempt] = useState(() => trackAttempt({
+    board: "grid", mode: past ? "archive" : replay ? "replay" : practice ? "practice" : "daily",
+    day, puzzle: round.dailySeed, started: round.startTime, done: round.isEnded, facts: playFacts(round),
+  }));
+  useEffect(() => attempt.open(), [attempt]);
   const [result, setResult] = useState(round.isEnded);
   const [fresh, setFresh] = useState(false);
   const [unlocked, setUnlocked] = useState<string[]>([]);
@@ -204,6 +214,7 @@ function GridBoard({ day, number, past, friend, sound, help, practice, change, s
     clock.touch();
     const next = { ...round, ...clock.stamp(), hintsUsed: hintsUsed + Number(!hinted), hintedAt: moves };
     setRound(next);
+    attempt.update(playFacts(next), next.startTime);
     if (!practice) saveGridGameState(next);
   }
 
@@ -212,6 +223,7 @@ function GridBoard({ day, number, past, friend, sound, help, practice, change, s
     const invalid = gridError(round, path);
     if (invalid) {
       setError(invalid);
+      attempt.reject(invalid);
       if (sound) playInvalidMove();
       return;
     }
@@ -220,6 +232,7 @@ function GridBoard({ day, number, past, friend, sound, help, practice, change, s
     setBonus(step.bonus);
     setScored([...path, ...step.bonus]);
     const next = step.next;
+    attempt.update(playFacts(next), next.startTime);
     if (practice) setRound(next);
     else {
       const saved = recordGrid(step);

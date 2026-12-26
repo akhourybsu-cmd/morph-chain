@@ -19,6 +19,7 @@ const Stats = lazy(() => import("./components/play/Club").then(module => ({ defa
 const Discover=lazy(()=>import("./pages/Discover"));
 const SharePuzzle=lazy(()=>import("./pages/SharePuzzle"));
 const Friends=lazy(()=>import("./pages/Friends"));
+const Admin = lazy(() => import("./pages/Admin"));
 const Chain = lazy(() => import("./pages/Index"));
 const Grid = lazy(() => import("./pages/MorphGrid"));
 
@@ -93,6 +94,7 @@ function App() {
             <Route key={path} path={path} element={<Discover key={path+day} day={day}/>}/>)}
           <Route path="/share" element={<SharePuzzle key={day} day={day}/>}/>
           <Route path="/friends" element={<Friends key={day} day={day} login={openPlayer}/>}/>
+          <Route path="/admin" element={<Admin login={openPlayer} signedIn={!!account.user} />} />
           <Route path="/rules" element={<Navigate to="/how-to-play" replace/>}/>
           <Route path="/support" element={<Help />} />
           <Route path="/privacy" element={<Help privacy />} />

@@ -15,6 +15,7 @@ import { hintSound, undoSound } from "@/lib/gameAudio";
 import { playTileFocus, playKeyPress, playMorphError, playMorphSuccess, playWin, playLose } from "@/lib/chain/audioManager";
 import { loadGameState, loadSettings, saveSettings, type GameState } from "@/lib/storage";
 import { backspace, chooseTile, clearInput, enterLetter } from "@/lib/chain/input";
+import { trackAttempt } from "@/lib/attempts";
 import { count, keepResult } from "@/lib/engagement";
 import { parseRound, edition, shareUrl } from "@/lib/links";
 import { roundClock } from "@/lib/roundClock";
@@ -71,6 +72,11 @@ function startRound(length: ChainLength, practice: boolean, day: string, replay:
   return { puzzle, state, prior };
 }
 
+const playFacts = (r: ChainRound) => ({
+  moves: r.moves.length, finished: r.completed, won: r.won, best: r.baseline,
+  hints: r.hintsUsed, reveals: r.revealsUsed, hard: r.hard,
+});
+
 function ChainBoard({ length, day, number, past, requestedHard, friend: suppliedTarget, practice, replay, switchTo, shuffle, help, sound }: PlayProps & {
   length: ChainLength; past:boolean; requestedHard:boolean; friend?:number; practice: boolean; replay: boolean; switchTo: (length: ChainLength, practice: boolean) => void;
   shuffle: (index: number, repeat?: boolean) => void;
@@ -85,6 +91,12 @@ function ChainBoard({ length, day, number, past, requestedHard, friend: supplied
   const [round, setRound] = useState(state);
   const [clock] = useState(() => roundClock(state, state.moves.length,
     practice ? undefined : { day, board: length === 4 ? "chain4" : "chain5" }));
+  const [attempt] = useState(() => trackAttempt({
+    board: length === 4 ? "4" : "5", mode: past ? "archive" : replay ? "replay" : practice ? "practice" : "daily",
+    day, puzzle: practice && !past && !replay ? puzzle.puzzleIndex : day, started: state.startTime,
+    done: state.completed || !!prior, facts: playFacts(state),
+  }));
+  useEffect(() => attempt.open(), [attempt]);
   const [result, setResult] = useState(state.completed);
   const [fresh, setFresh] = useState(false);
   const [daily] = useState(() => replay ? loadGameState(length) : null);
@@ -166,6 +178,7 @@ function ChainBoard({ length, day, number, past, requestedHard, friend: supplied
       }
       next = recordChain(puzzle, next, routes.some((r, i) => i > 0 && r?.length > routes[i - 1]?.length));
     }
+    attempt.update(playFacts(next), next.clockStarted ? next.startTime : undefined);
     if(!practice && next.moves.length) {
       const board=length===4?"4":"5";
       if(next.moves.length===1) count("start",board);
@@ -180,6 +193,7 @@ function ChainBoard({ length, day, number, past, requestedHard, friend: supplied
     const invalid = chainError(puzzle, round, draft);
     if (invalid) {
       setError(invalid);
+      attempt.reject(invalid);
       if (sound) playMorphError();
       return;
     }
