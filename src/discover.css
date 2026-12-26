@@ -17,6 +17,14 @@
   border-radius:23px;box-shadow:4px 5px var(--edge);margin:22px 0;}
 .guide-box h2,.week-board h2 {margin-top:0;}
 .guide-box .lesson {max-width:430px;margin:20px auto;}
+.chain-page {flex:1;min-height:0;}
+.chain-page>.arena {height:100%;}
+.chain-explainer {margin-top:28px;padding-bottom:44px;}
+.chain-explainer h2 {margin-top:0;}
+.chain-explainer p {margin-top:12px;}
+.ladder-steps {padding-left:24px;margin:16px 0 22px;}
+.ladder-steps li+li {margin-top:8px;}
+.guide-box h3 {font-size:19px;line-height:1.25;margin:24px 0 10px;}
 .discover section .primary,.group-form .primary {margin-bottom:0;}
 .discover input,.discover select {background:var(--surface);color:var(--text);border:1.5px solid var(--muted);border-radius:12px;
   min-height:43px;min-width:0;max-width:100%;padding:7px 12px;font:600 16px var(--heavy);}

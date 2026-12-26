@@ -328,7 +328,7 @@ body {
   .player-form .tabs button { font-size: 13px; padding-inline: 5px; }
 }
 @media (max-width: 380px) {
-  .mast:has(+ .arena) .logo { font-size: 0; }
+  .mast:has(+ .arena, + .chain-page) .logo { font-size: 0; }
   .mast .logo { font-size: 18px; }
   .mast .logo img { width: 27px; }
   .tools { gap: 4px; }

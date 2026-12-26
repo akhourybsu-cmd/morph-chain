@@ -45,7 +45,7 @@ body {
 }
 /* Let the browser bars and safe areas determine the space left for play.
    Oversized content stays reachable at high zoom and with large system fonts. */
-#root:has(> .arena) {
+#root:has(> .arena), #root:has(> .chain-page) {
   height: calc(100dvh - env(safe-area-inset-bottom, 0px));
   display: flex; flex-direction: column;
 }
@@ -875,7 +875,7 @@ svg { display: block; flex-shrink: 0; }
   :root { --top-bar: clamp(44px, 10dvh, 54px); }
   .mast { padding-inline: max(2.5%, env(safe-area-inset-left), env(safe-area-inset-right)); }
   .mast-inner { height: var(--top-bar); max-width: 920px; }
-  .mast:has(+ .arena) .logo { font-size: 0; gap: 3px; }
+  .mast:has(+ .arena, + .chain-page) .logo { font-size: 0; gap: 3px; }
   .logo img { width: 31px; }
   .back { margin: 0; }
   .tools { gap: 6px; }

@@ -85,17 +85,41 @@ function Rules() {
       <section className="guide-box chain">
         <h2>How to play a word ladder</h2>
         <p>
-          In Morph Chain, change one letter to make a new word. Keep the same length and use each word just once.
-          Try turning COLD into WARM.
+          A word ladder connects a start word to a goal through a series of real words. In Morph Chain, change
+          one letter at a time, keep the same length and use each word just once. Every new word must be in the
+          game’s dictionary. Try turning COLD into WARM in this practice example, not today’s puzzle.
         </p>
         <Lesson game="chain" />
         <p>
-          <strong>COLD → CORD → CARD → WARD → WARM.</strong> Each step replaces one letter. A Diamond means you
-          took a shortest route. In Hard mode each move must reduce the single-letter distance to your goal.
+          <strong>COLD → CORD → CARD → WARD → WARM.</strong> Four changes connect the five words. A Diamond
+          means you took a shortest route for your mode.
+        </p>
+        <ol className="ladder-steps">
+          <li><strong>COLD → CORD:</strong> replace the third letter, L, with R.</li>
+          <li><strong>CORD → CARD:</strong> replace the second letter, O, with A.</li>
+          <li><strong>CARD → WARD:</strong> replace the first letter, C, with W.</li>
+          <li><strong>WARD → WARM:</strong> replace the fourth letter, D, with M to reach the goal.</li>
+        </ol>
+        <h3>Four letters, five letters and Hard mode</h3>
+        <p>
+          The daily board uses four-letter words. The five-letter bonus gives you one Double Swap after three
+          single changes: replace two letters in one move, ending on a valid word. You can save it for later.
+          Both boards have a move limit shown above the word tiles.
         </p>
         <p>
-          The five-letter bonus gives you one Double Swap after three single changes. You can save it for later. A
-          nudge highlights a position and Reveal shows the word for that nudge.
+          Choose Hard mode before your first move or nudge. Each move must reduce the shortest single-letter
+          route to the goal—not just increase the number of green letters. In normal mode, you can take a detour;
+          even a green letter can be changed.
+        </p>
+        <h3>When you get stuck</h3>
+        <p>
+          Tap a letter tile to replace it, or type the whole next word and submit. Undo takes back your last move
+          while the round is still in progress. A nudge highlights a position; Reveal shows the word for that
+          same nudge. Daily boards allow three nudges.
+        </p>
+        <p>
+          Want another try? Practice stays separate from daily results. The <Link className="guide-link" to="/archive">puzzle archive</Link> lets
+          you revisit earlier days, and the <Link className="guide-link" to="/strategy">strategy guide</Link> shows how to work backward from the goal.
         </p>
         <Link to="/chain" className="primary">
           Play Morph Chain <ArrowRight />

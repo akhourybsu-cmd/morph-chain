@@ -55,8 +55,26 @@ export default function ChainPage(props: PlayProps) {
     setRevision(v => v + 1);
     switchTo(length, true, retry);
   }
-  return <ChainBoard key={[length, day, past, practice, replay, revision].join("-")} {...props} day={day} number={edition(day)} past={past} requestedHard={requestedHard} friend={target} length={length}
-    practice={practice} replay={replay} shuffle={shuffle} switchTo={switchTo} />;
+  return <div className="chain-page">
+    <ChainBoard key={[length, day, past, practice, replay, revision].join("-")} {...props} day={day} number={edition(day)} past={past} requestedHard={requestedHard} friend={target} length={length}
+      practice={practice} replay={replay} shuffle={shuffle} switchTo={switchTo} />
+    <section className="help-page discover chain chain-explainer" aria-labelledby="word-ladder-heading">
+      <h2 id="word-ladder-heading">A free daily word ladder game</h2>
+      <p>Morph Chain is a word ladder: turn the start word into the goal by changing one letter at a time.
+        Every step must make a word in the game’s dictionary, keep the same length and avoid words already in your chain.</p>
+      <p>For example, <strong>COLD → CORD → CARD → WARD → WARM</strong> reaches WARM in four moves.
+        This is a teaching example, not the answer to today’s puzzle.</p>
+      <p>Play the four-letter daily puzzle or the five-letter bonus, which unlocks one Double Swap after three moves.
+        Choose Hard mode before your first move or nudge to require a shorter single-letter route to the goal at every step.</p>
+      <p>New daily puzzles arrive at midnight Eastern. No account is needed to play.
+        Practice gives you more puzzles between daily games.</p>
+      <nav className="discovery-links" aria-label="Word ladder guides">
+        <Link to="/how-to-play">Learn the rules <ArrowRight /></Link>
+        <Link to="/strategy">Word ladder strategies <ArrowRight /></Link>
+        <Link to="/archive">Play past puzzles <ArrowRight /></Link>
+      </nav>
+    </section>
+  </div>;
 }
 
 function startRound(length: ChainLength, practice: boolean, day: string, replay: boolean, past:boolean, requestedHard:boolean) {
