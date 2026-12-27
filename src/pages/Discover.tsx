@@ -119,9 +119,10 @@ function Rules() {
         </p>
         <h3>When you get stuck</h3>
         <p>
-          Tap a letter tile to replace it, or type the whole next word and submit. Undo takes back your last move
-          while the round is still in progress. A nudge highlights a position; Reveal shows the word for that
-          same nudge. Daily boards allow three nudges.
+          Tap a tile to replace its letter or type the whole word. Cancel clears your edit. Until the round ends,
+          Undo takes back one submitted word and restores that move. A nudge highlights a position. Reveal shows
+          the word for that same nudge. Each daily board has three nudges. Return to the same chain to see a
+          clue again without using another nudge.
         </p>
         <p>
           Want another try? Practice stays separate from daily results. The <Link className="guide-link" to="/archive">puzzle archive</Link> lets

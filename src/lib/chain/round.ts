@@ -38,12 +38,24 @@ export function chainError(puzzle: ChainPuzzle, round: ChainRound, word: string)
   return null;
 }
 
+// A hint depends on the whole route (blocked words, remaining moves and
+// Double Swap), so two paths to the same word can have different clues.
+const pathKey = (moves: GameState["moves"]) => moves.map(m => m.to).join("/") || "start";
+
+function helpAt(round: ChainRound, moves: GameState["moves"], word: string) {
+  const stage = round.helpByPath?.[pathKey(moves)];
+  return {
+    hintedAt: stage === "nudge" || stage === "reveal" ? word : undefined,
+    revealedAt: stage === "reveal" ? word : undefined,
+  };
+}
+
 export function advanceChain(puzzle: ChainPuzzle, round: ChainRound, to: string, timestamp = new Date().toISOString()): ChainRound | null {
   if (chainError(puzzle, round, to)) return null;
   const from = currentWord(puzzle, round);
   const moves = [...round.moves, { from, to, timestamp }];
   const won = to === puzzle.goalWord;
-  return { ...round, modeLocked: true, moves, won, completed: won || moves.length === puzzle.maxMoves, hintedAt: undefined, revealedAt: undefined };
+  return { ...round, modeLocked: true, moves, won, completed: won || moves.length === puzzle.maxMoves, ...helpAt(round, moves, to) };
 }
 
 export function openChain(puzzle: ChainPuzzle, hard: boolean, saved?: GameState | null, now = Date.now()): ChainRound {
@@ -62,13 +74,21 @@ export function openChain(puzzle: ChainPuzzle, hard: boolean, saved?: GameState 
     restored = next;
   }
   const legacyHints = saved.revealsUsed === undefined;
+  // Older saves only identify the clue on the current word. Carry that clue
+  // forward when the player leaves this word and later comes back to it.
+  const current = currentWord(puzzle, restored);
+  restored.helpByPath = saved.helpByPath;
+  if (saved.hintedAt === current && saved.hintsUsed > 0) {
+    restored.helpByPath = { ...saved.helpByPath,
+      [pathKey(restored.moves)]: legacyHints || saved.revealedAt === current ? "reveal" : "nudge" };
+  }
   return {
     ...restored, modeLocked: !!restored.moves.length || !!saved.hintsUsed || saved.modeLocked === true,
     startTime: saved.startTime ?? now, clockStarted: saved.clockStarted,
     // Preserve past awards and credit the full-word hints from earlier rounds.
     baseline: restored.completed && saved.baseline ? saved.baseline : diamondTarget(puzzle, restored.hard),
     hintsUsed: saved.hintsUsed ?? 0, revealsUsed: saved.revealsUsed ?? saved.hintsUsed ?? 0,
-    hintedAt: saved.hintedAt, revealedAt: legacyHints ? saved.hintedAt : saved.revealedAt, awards: saved.awards,
+    ...helpAt(restored, restored.moves, current), awards: saved.awards,
   };
 }
 
@@ -84,13 +104,16 @@ export function askForHelp(puzzle: ChainPuzzle, round: ChainRound, practice: boo
   const word = currentWord(puzzle, round);
   if (round.revealedAt === word || !nextHint(puzzle, round)) return round;
   if (round.hintedAt === word) {
-    return { ...round, revealedAt: word, revealsUsed: round.revealsUsed + 1 };
+    return { ...round, revealedAt: word, revealsUsed: round.revealsUsed + 1,
+      helpByPath: { ...round.helpByPath, [pathKey(round.moves)]: "reveal" } };
   }
   if (!practice && round.hintsUsed >= NUDGES) return round;
-  return { ...round, modeLocked: true, hintedAt: word, hintsUsed: round.hintsUsed + 1 };
+  return { ...round, modeLocked: true, hintedAt: word, hintsUsed: round.hintsUsed + 1,
+    helpByPath: { ...round.helpByPath, [pathKey(round.moves)]: "nudge" } };
 }
 
 export function undoChain(round: ChainRound): ChainRound {
   if (round.completed || !round.moves.length) return round;
-  return { ...round, moves: round.moves.slice(0, -1), hintedAt: undefined, revealedAt: undefined };
+  const moves = round.moves.slice(0, -1);
+  return { ...round, moves, ...helpAt(round, moves, round.moves[moves.length].from) };
 }

@@ -110,7 +110,7 @@ export function recordGridBoard<T extends import("./gridStorage").GridGameState>
   }
   if (moves) recordGridPlayStart(dateSeed);
   for (const word of next.submittedWords.slice(stored?.moves ?? 0)) {
-    recordGridSubmit(word.word, word.power > 0, word.freed ?? 0);
+    recordGridSubmit(word.word, word.power ?? 0, word.freed ?? 0);
     if (word.bonus) recordCascadeUpgrade(word.bonus);
   }
   const { timeMs, topLevel, usedCorner, usedDiagonal, usedPowerTile, chargedWord, longestWord } = facts;

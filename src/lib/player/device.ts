@@ -67,7 +67,7 @@ export function playerDevice(id: string, dirty: () => void, fromGuest?: Snapshot
       const play = (s: Snapshot) => [s.four, s.five, s.board].map(board => {
         if (!board) return null;
         if ("dailySeed" in board) return [board.moves, board.grid, board.hintedAt, board.hintsUsed, board.submittedWords];
-        return [board.date, board.hard, board.moves, board.hintedAt, board.revealedAt, board.hintsUsed];
+        return [board.date, board.hard, board.moves, board.hintedAt, board.revealedAt, board.hintsUsed, board.revealsUsed, board.helpByPath];
       });
       const boardChanged = stable(play(next)) !== stable(play(prev));
       writing = true;

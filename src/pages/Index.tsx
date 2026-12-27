@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowRight, CalendarDays, Check, ChevronRight, CircleHelp, Delete, Eye, Flag, Gem, Lightbulb,
-  Link2, RotateCcw, Shuffle, Undo2, Zap,
+  Link2, RotateCcw, Shuffle, Undo2, X, Zap,
 } from "lucide-react";
 import { NextDaily, Result, type PlayProps } from "@/components/play/Club";
 import { getPracticePuzzle, puzzleForDay, getHints, type ChainLength, type ChainPuzzle } from "@/lib/gameLogic";
@@ -142,6 +142,10 @@ function ChainBoard({ length, day, number, past, requestedHard, friend: supplied
   const revealed = round.revealedAt === current;
   const hint = hinted && !completed ? path?.[0] : null;
   const marked = hint ? [...current].flatMap((letter, i) => hint[i] !== letter ? [i] : []) : [];
+  const editing = !!draft || position !== null;
+  const undoTitle = editing ? "Cancel this edit and keep your chain" : moves.length
+    ? "Return to " + moves[moves.length - 1].from + " and get one move back"
+    : "Undo becomes available after your first move";
   const canSubmit = position === null && draft.length === length && draft !== current && !completed;
   const edits = [...draft].filter((c, i) => current[i] !== c).length;
   function feedback() {
@@ -155,10 +159,11 @@ function ChainBoard({ length, day, number, past, requestedHard, friend: supplied
       return edits === 2 ? "Submit to use Double Swap." : "Submit " + draft + " or edit a tile.";
     }
     if (!path) return "No route in " + left + (left === 1 ? " move." : " moves.") + " Try Undo.";
-    if (undone && !hint) return "Move undone · " + steps + (steps === 1 ? " step to go" : " steps to go");
+    if (undone && !hint) return "Undone · +1 move · " + steps + (steps === 1 ? " step to go" : " steps to go");
     if (hint) {
-      if (revealed) return "Try " + hint + ".";
-      return "Try tile" + (marked.length === 2 ? "s " : " ") + marked.map(i => i + 1).join(" and ") + ".";
+      const prefix = undone ? "Undone. " : "";
+      if (revealed) return prefix + "Try " + hint + ".";
+      return prefix + "Try tile" + (marked.length === 2 ? "s " : " ") + marked.map(i => i + 1).join(" and ") + ".";
     }
     if (!moves.length && friend) return "Friend’s target · "+friend+" moves"+(requestedHard?" · Hard":"");
     if (!moves.length) return challenge ?? (hard ? "Hard mode · Each move must get closer." : "Change one letter to make a new word.");
@@ -168,14 +173,15 @@ function ChainBoard({ length, day, number, past, requestedHard, friend: supplied
   }
   const tip = hinted && !draft && !revealed ? "Choose a letter or reveal the word."
     : revealed && !draft ? "Tap the marked tile to change it."
-    : !path ? "Undo to get back to a playable route."
+    : !path ? (editing ? "Cancel your edit, then undo a move." : "Undo to get back to a playable route.")
     : !moves.length ? "Tap a tile or type the whole word."
-    : steps > prev ? "Try another move or undo this one." : "Green letters match the goal. You can still change them.";
+    : steps > prev && !editing ? "Try another move or undo this one." : "Green letters match the goal. You can still change them.";
   const assistance = !hintsUsed ? "Unassisted" : hintsUsed + (hintsUsed === 1 ? " nudge" : " nudges")
     + " · " + revealsUsed + (revealsUsed === 1 ? " reveal" : " reveals");
   const newPractice = () => shuffle(puzzle.puzzleIndex);
 
   function resetInput() {
+    setUndone(false);
     setInput(clearInput);
     setError("");
   }
@@ -206,6 +212,13 @@ function ChainBoard({ length, day, number, past, requestedHard, friend: supplied
     if (next.completed) { setResult(true); setFresh(true); }
   }
 
+  function undo() {
+    if (completed || (!editing && !moves.length)) return;
+    if (sound) undoSound();
+    if (editing) resetInput();
+    else commit(undoChain(round));
+  }
+
   function submit() {
     if (completed || position !== null) return;
     const invalid = chainError(puzzle, round, draft);
@@ -227,6 +240,7 @@ function ChainBoard({ length, day, number, past, requestedHard, friend: supplied
   function type(key: string) {
     if (completed) return;
     setError("");
+    setUndone(false);
     clock.touch();
     if (sound) playKeyPress();
     setInput(value => enterLetter(value, key, current, swap.ready));
@@ -241,7 +255,15 @@ function ChainBoard({ length, day, number, past, requestedHard, friend: supplied
   // Let the same input rules handle the hardware keyboard and the touch keys.
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
-      if (prior || completed || e.ctrlKey || e.altKey || e.metaKey || document.querySelector("dialog[open]")) return;
+      if (prior || completed || e.altKey || document.querySelector("dialog[open]")) return;
+      if (e.ctrlKey || e.metaKey) {
+        if (!e.shiftKey && e.key.toLowerCase() === "z" && (editing || moves.length) &&
+            !(e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.matches("input, textarea")))) {
+          e.preventDefault();
+          if (!e.repeat) undo();
+        }
+        return;
+      }
       if (/^[a-z]$/i.test(e.key)) {
         // After tapping a tile, typing on a physical keyboard gives the draft
         // control of Enter. Tabbing to a button still activates that button.
@@ -328,6 +350,7 @@ function ChainBoard({ length, day, number, past, requestedHard, friend: supplied
               className={"letter " + color + (clue ? " clue" : "")}
               onClick={() => {
                 setError("");
+                setUndone(false);
                 clock.touch();
                 if (sound) playTileFocus();
                 setInput(value => chooseTile(value, i, current, swap.ready));
@@ -345,8 +368,8 @@ function ChainBoard({ length, day, number, past, requestedHard, friend: supplied
         </div>
         {completed ? <button className="primary" onClick={() => setResult(true)}>View results <ChevronRight /></button> : <>
           <div className="actions">
-            <button className="subtle" onClick={() => { if (sound) undoSound(); commit(undoChain(round)); }} disabled={!moves.length}>
-              <Undo2 /> Undo
+            <button className="subtle" onClick={undo} title={undoTitle} disabled={!editing && !moves.length}>
+              {editing ? <><X /> Cancel</> : <><Undo2 /> Undo</>}
             </button>
             <button className={"subtle" + (hinted ? " show-word" : "")}
               onClick={() => { if (sound) hintSound(); commit(askForHelp(puzzle, round, practice && !past)); }}

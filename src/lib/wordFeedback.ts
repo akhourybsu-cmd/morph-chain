@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { Tables } from "@/integrations/supabase/types";
 
 /**
  * Submit word feedback/complaint to the word_feedback table
@@ -45,7 +46,7 @@ export const submitWordFeedback = async (
 /**
  * Get user's submitted feedback
  */
-export const getUserFeedback = async (): Promise<any[]> => {
+export const getUserFeedback = async (): Promise<Tables<"word_feedback">[]> => {
   try {
     const { data: { user } } = await supabase.auth.getUser();
     

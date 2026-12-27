@@ -54,13 +54,15 @@ export function Rules({ game, close, classic = false }: { game: Game; close: () 
         <Lesson game="chain" />
         <h3>Reach the goal word</h3>
         <p>Play the four-letter daily or try the five-letter bonus. Change one letter per move. Tap a tile and choose its replacement, or type the whole word. Each word must be new to your chain. Invalid guesses cost nothing.</p>
+        <h3>Cancel or Undo</h3>
+        <p>Cancel clears an unfinished edit. Undo takes back the last submitted word and returns one move. You can undo until the round ends. Only the final chain counts toward your move score.</p>
         <details><summary>Routes, hints & Hard mode</summary>
         <h3>Find a route</h3>
         <p>Green letters match the goal. Sometimes you’ll need to change one to get closer. The step count tracks the shortest route you can still take. Tap the chain to see every move.</p>
         <h3>Earn a Double Swap</h3>
-        <p>On the five-letter board, three single changes earn you one move that changes two letters. Save it until you need it. Tap and replace each letter, then submit once. Undo restores the previous word and charge until the round ends.</p>
+        <p>On the five-letter board, three single changes earn you one move that changes two letters. Save it until you need it. Tap and replace each letter, then submit once. Undo restores the Double Swap you had before the move.</p>
         <h3>Ask for a nudge</h3>
-        <p>Each daily puzzle gives you three nudges. A nudge highlights which tiles to change. Tap Reveal to see the word for that same nudge. Undo won’t refund a nudge.</p>
+        <p>Each daily puzzle gives you three nudges. A nudge highlights which tiles to change. Tap Reveal to see the word for that same nudge. Used nudges stay spent. Return to the same chain and you’ll see the clue again for free.</p>
         <h3>Go for Diamond</h3>
         <p>Match the best route for your mode to earn a Diamond. It includes any Double Swap you can earn. Win without a nudge for an Unassisted solve. You can earn both in one game. Win either length to keep your Chain streak. Each day counts once.</p>
         <p>Choose Hard mode before your first move or nudge. Each move must shorten the distance to the goal measured in single-letter changes, even when using a Double Swap. A loss or a regular win ends a Hard mode streak.</p>
@@ -130,7 +132,7 @@ export function Stats({ day, close, account, player }: {
       ? <><span>{c.overall.played} played</span><span>{c.overall.played ? Math.round(100 * c.overall.won / c.overall.played) + "%" : "—"} win rate</span>
         <span>{c.overall.hardModeStreak} hard streak</span></>
       : <><span>{g.gamesPlayed} started</span><span>Longest · {g.longestWord || "—"}</span>
-        <span>{g.totalPowerUses} lightning</span></>}
+        <span>{g.totalPowerUses} lightning {g.totalPowerUses === 1 ? "tile" : "tiles"}</span></>}
     </div>
     {!chain && <>
       <h3 className="badge-head">Lifetime medals <span>Best score · {g.bestColorScore || "—"}</span></h3>

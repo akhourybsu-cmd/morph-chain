@@ -249,12 +249,13 @@ export const recordGridPlayStart = (dateSeed: string): void => {
  * Records stats for each word submitted in Grid
  * Tracks total words, power-up usage, stabilized tiles, and letter frequency
  */
-export const recordGridSubmit = (word: string, usedPower: boolean, stabilizedFreed: number): void => {
+export const recordGridSubmit = (word: string, powerTiles: number | boolean, stabilizedFreed: number): void => {
   try {
     const stats = loadGridStats();
     
     stats.totalWordsAllGames += 1;
-    if (usedPower) stats.totalPowerUses += 1;
+    // Older callers supplied a yes/no flag. A color move may use two bolts.
+    stats.totalPowerUses += powerTiles === 2 ? 2 : Number(powerTiles === true || powerTiles === 1);
     stats.totalStabilizedFreed += stabilizedFreed;
     
     // Track word length for tiered achievements

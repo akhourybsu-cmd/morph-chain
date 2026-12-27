@@ -94,8 +94,40 @@ describe("Chain rotation", () => {
     expect(openChain(cold, false, { ...s, revealsUsed: undefined })).toMatchObject({ revealsUsed: 1, revealedAt: "COLD" });
     const undo = undoChain(advanceChain(cold, reveal, "CORD")!);
     expect(undo).toMatchObject({ hintsUsed: 1, revealsUsed: 1 });
-    expect(undo.hintedAt).toBeUndefined();
-    expect(undo.revealedAt).toBeUndefined();
+    expect(undo).toMatchObject({ hintedAt: "COLD", revealedAt: "COLD" });
+    expect(askForHelp(cold, undo, false)).toBe(undo);
+  });
+
+  it("restores clues only for the paid route through undo, redo and reload", () => {
+    const start = openChain(cold, false);
+    const nudge = askForHelp(cold, advanceChain(cold, start, "CORD")!, false);
+    const second = advanceChain(cold, nudge, "CARD")!;
+    const back = undoChain(openChain(cold, false, JSON.parse(JSON.stringify(second))));
+    expect(back).toMatchObject({ hintedAt: "CORD", hintsUsed: 1, revealsUsed: 0 });
+    const revealed = askForHelp(cold, back, false);
+    expect(revealed).toMatchObject({ revealedAt: "CORD", hintsUsed: 1, revealsUsed: 1 });
+    const reset = undoChain(revealed);
+    expect(reset.hintedAt).toBeUndefined();
+    expect(reset.modeLocked).toBe(true);
+    const redo = advanceChain(cold, openChain(cold, true, reset), "CORD")!;
+    expect(redo).toMatchObject({ hard: false, hintedAt: "CORD", revealedAt: "CORD", hintsUsed: 1, revealsUsed: 1 });
+    const detour = ["COED", "CORD"].reduce((s, w) => advanceChain(cold, s, w)!, reset);
+    expect(detour.hintedAt).toBeUndefined();
+    expect(detour.revealedAt).toBeUndefined();
+    expect(detour.hintsUsed).toBe(1);
+  });
+
+  it("keeps the last nudge usable after undo and does not recharge it", () => {
+    let round = openChain(cold, false);
+    for (const to of ["CORD", "CARD", "WARD"]) {
+      round = advanceChain(cold, askForHelp(cold, round, false), to)!;
+    }
+    const back = undoChain(round);
+    expect(back).toMatchObject({ hintedAt: "CARD", hintsUsed: 3 });
+    const reveal = askForHelp(cold, back, false);
+    expect(reveal).toMatchObject({ revealedAt: "CARD", revealsUsed: 1, hintsUsed: 3 });
+    const forward = advanceChain(cold, reveal, "WARD")!;
+    expect(askForHelp(cold, forward, false)).toBe(forward);
   });
 
   it("allows the last free reveal and grants additional nudges only in practice", () => {

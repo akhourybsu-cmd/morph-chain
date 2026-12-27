@@ -62,7 +62,7 @@ export default function GameSelector({ day, number, help }: PlayProps) {
       </svg></span></h1>
     </div>
     <section className="game-boxes" aria-label="Select a game">
-      <Box game="chain" status={daily?.completed ? "View results" : daily?.moves?.length || daily?.hintsUsed ? "Resume" : "Play"}
+      <Box game="chain" status={daily?.completed ? "View results" : daily?.modeLocked || daily?.moves?.length || daily?.hintsUsed ? "Resume" : "Play"}
         help={() => help("chain")} to="/chain" />
       <Box game="grid" status={grid?.isEnded ? "View results" : grid?.moves || grid?.hintsUsed ? "Resume" : "Play"}
         help={() => help("grid")} to="/grid" />
@@ -80,7 +80,7 @@ export default function GameSelector({ day, number, help }: PlayProps) {
         <Link className="bonus-link" to="/chain?length=5" title="5-letter Morph Chain"
           aria-label={"5-letter bonus " + (bonus?.won ? "solved" : "unsolved")}>
           <Star fill={bonus?.won ? "var(--gold)" : "none"} />
-          {bonus?.completed ? "Bonus" : bonus?.moves?.length || bonus?.hintsUsed ? "Resume bonus" : "5-letter bonus"}
+          {bonus?.completed ? "Bonus" : bonus?.modeLocked || bonus?.moves?.length || bonus?.hintsUsed ? "Resume bonus" : "5-letter bonus"}
         </Link>
       </div>
       <ResetClock day={day} />

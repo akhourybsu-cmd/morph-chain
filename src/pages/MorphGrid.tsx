@@ -105,7 +105,7 @@ function GridBoard({ day, number, past, friend, sound, help, practice, change, s
   const [bonus, setBonus] = useState<number[]>([]);
   const [scored, setScored] = useState<number[]>([]);
   const [error, setError] = useState("");
-  const pointer = useRef<{ id: number; point: GridPoint | null; last: number } | null>(null);
+  const pointer = useRef<{ id: number; point: GridPoint | null; last: number; tapTip: boolean } | null>(null);
   const { grid, score, submittedWords, isWin, isEnded, purpleCount, moves, hintsUsed } = round;
   const tiles = grid.flat();
   const last = submittedWords[moves - 1];
@@ -174,18 +174,32 @@ function GridBoard({ day, number, past, friend, sound, help, practice, change, s
     const x = (event.clientX - rect.left) * 5 / rect.width;
     const y = (event.clientY - rect.top) * 5 / rect.height;
     if (x < 0 || y < 0 || x >= 5 || y >= 5) {
-      if (pointer.current) pointer.current.point = null;
+      if (pointer.current) {
+        pointer.current.point = null;
+        pointer.current.tapTip = false;
+      }
       return;
     }
     const point = { x, y };
     if (start) {
+      // Keep Enter on the word after a swipe, without stealing a keyboard
+      // player's ability to tab to a tile and select it with Enter or Space.
+      event.preventDefault();
+      event.currentTarget.focus({ preventScroll: true });
       event.currentTarget.setPointerCapture(event.pointerId);
       const last = Math.floor(y) * 5 + Math.floor(x);
-      pointer.current = { id: event.pointerId, point, last };
-      select(last, false);
+      const path = livePath.current;
+      // A tap on the tip removes it. Wait for release so dragging from
+      // that same tile can continue the word or backtrack one tile at a time.
+      const tapTip = path[path.length - 1] === last;
+      pointer.current = { id: event.pointerId, point, last, tapTip };
+      if (!tapTip) select(last, false);
     } else if (pointer.current) {
       for (const cell of crossedTiles(pointer.current.point ?? point, point)) {
-        if (cell !== pointer.current.last) select(cell, true);
+        if (cell !== pointer.current.last) {
+          pointer.current.tapTip = false;
+          select(cell, true);
+        }
         pointer.current.last = cell;
       }
       pointer.current.point = point;
@@ -278,7 +292,9 @@ function GridBoard({ day, number, past, friend, sound, help, practice, change, s
         <b>{w.word}</b>
         {!!w.layerPoints && <span>Layer +{w.layerPoints}</span>}
         {!w.layerPoints && !!w.bonus && <span>+{w.bonus} <Sparkles /></span>}
-        {!!w.power && <Zap />}
+        {!!w.power && <span aria-label={w.power + (w.power === 1 ? " lightning tile" : " lightning tiles")}>
+          <Zap aria-hidden="true" />{w.power > 1 && "×" + w.power}
+        </span>}
         {!!w.score && <strong>+{w.score}</strong>}
       </div>).reverse()}
     </div>
@@ -329,10 +345,12 @@ function GridBoard({ day, number, past, friend, sound, help, practice, change, s
         </div>}
         <div className="grid-slot">
           <div className="grid-mat">
-            <div className="tile-grid" onPointerDown={e => trace(e, true)} onPointerMove={e => trace(e)}
+            <div className="tile-grid" role="group" aria-label="Letter grid" tabIndex={-1}
+              onPointerDown={e => trace(e, true)} onPointerMove={e => trace(e)}
               onPointerUp={e => {
                 if (pointer.current?.id !== e.pointerId) return;
                 trace(e);
+                if (pointer.current.tapTip) select(pointer.current.last, false);
                 pointer.current = null;
               }}
               onLostPointerCapture={e => {

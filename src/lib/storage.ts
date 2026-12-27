@@ -53,6 +53,7 @@ export interface GameState {
   startTime?: number;
   hintsUsed?: number;
   hintedAt?: string;
+  helpByPath?: Record<string, "nudge" | "reveal">;
   revealsUsed?: number;
   revealedAt?: string;
   hard?: boolean;

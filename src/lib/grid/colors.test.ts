@@ -102,6 +102,21 @@ function play(date: string, hintsUsed = 0) {
 }
 
 describe("Color daily progress", () => {
+  it("credits both bolts on a two-lightning word just once, including after reload", () => {
+    const board = openGrid(day);
+    const path = board.route;
+    board.grid.flat().forEach((tile, i) => { tile.isPower = path[0] === i || path[1] === i; });
+    const step = advanceGrid(board, path)!;
+    expect(step.color.power).toHaveLength(2);
+    expect(step.next.submittedWords[0].power).toBe(2);
+    expect(recordGrid(step).score).toBe(path.length + 1 + 2);
+    expect(loadGridStats()).toMatchObject({ totalPowerUses: 2, totalWordsAllGames: 1 });
+    const reopened = openGrid(day, loadGridGameState(day));
+    expect(reopened.score).toBe(step.next.score);
+    recordGrid(step);
+    expect(loadGridStats()).toMatchObject({ totalPowerUses: 2, totalWordsAllGames: 1 });
+  });
+
   it("ignores a broken legacy daily instead of locking the current board", () => {
     const key = "morphGrid_gameState_" + day;
     const damaged = { dailySeed: day, moves: 8, isEnded: true, submittedWords: [] };
