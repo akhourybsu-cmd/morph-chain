@@ -109,6 +109,7 @@
 .kids-skip { padding-inline: 8px; font-size: 15px; color: var(--muted); }
 .kids-skip svg { width: 16px; }
 .kids-win { padding: calc(var(--space) * 2) 6% 3px; }
+.kids-win .kids-picture { margin-inline: auto; }
 .kids-prize { gap: 4%; }
 .kids-prize span {
   width: calc(var(--picture) * 1.2); font-size: calc(var(--picture) * .85);
@@ -196,7 +197,7 @@
   .kids-hint { min-height: 36px; font-size: 15px; margin-top: 12px; }
   .kids-skip { min-height: 40px; font-size: 14px; }
   .kids-win { display: grid; grid-template-columns: 1fr 1fr; align-items: center; padding: 15px; }
-  .kids-prize { grid-row: 1/4; --picture: 23dvh; }
+  .kids-prize, .kids-win .kids-picture { grid-row: 1/4; --picture: 23dvh; }
   .kids-win h2 { margin: 0; }
   .kids-win .primary { min-height: 42px; margin-top: 8px; }
 }

@@ -17,9 +17,9 @@ import {
 import { hintSound } from "@/lib/gameAudio";
 import { playKeyPress, playMorphSuccess, playWin } from "@/lib/chain/audioManager";
 import { localData } from "@/lib/localData";
-import { question } from "@/lib/kids/game";
+import { puzzle, question } from "@/lib/kids/game";
 import {
-  collect,
+  collectDailySticker,
   kidsKey,
   newFreePlay,
   openPuzzle,
@@ -166,7 +166,7 @@ function StickerBook({ earned, prize }: { earned: Word[]; prize?: Word }) {
               ? "You found all " + friends.length + " stickers!"
               : count === words.length
                 ? "You filled this page!"
-                : "Finish a chain to earn a sticker."}
+                : "Earn stickers by solving daily puzzles."}
           </p>
           <p className="muted">
             {localData.isTemporary() ? "Stickers may only last in this tab." : "Saved in this browser."}
@@ -332,12 +332,21 @@ export default function Kids({ day, sound, volume }: Controls & { day: string })
   }
 
   function solve() {
-    show({ ...round, step: step + 1 });
-    if (step + 2 === trail.length) {
-      setFresh(!stickers.includes(goal));
-      setStickers(collect(goal));
+    const next = { ...round, step: step + 1 };
+    show(next);
+    if (next.step === trail.length - 1) {
+      if (!free) {
+        setFresh(collectDailySticker(next));
+        setStickers(stickerBook());
+      }
       playWin();
     } else playMorphSuccess();
+  }
+
+  function winMessage() {
+    if (!free) return fresh ? "New sticker in your book!" : "You solved every clue!";
+    const daily = puzzle(day).trail;
+    return stickers.includes(daily[daily.length - 1]) ? "Great practice!" : "Solve today’s puzzle for a sticker!";
   }
 
   function more() {
@@ -360,7 +369,7 @@ export default function Kids({ day, sound, volume }: Controls & { day: string })
             <Dice5 /> Free play
           </button>
         </div>
-        <StickerBook earned={stickers} prize={finished ? goal : undefined} />
+        <StickerBook earned={stickers} prize={finished && !free ? goal : undefined} />
       </div>
       <section
         className="kids-board"
@@ -375,15 +384,19 @@ export default function Kids({ day, sound, volume }: Controls & { day: string })
         <Trail {...round} />
         {finished ? (
           <div className="kids-win" role="status">
-            <div className="kids-prize" aria-hidden="true">
-              <Star />
-              <span>{clues[goal][0]}</span>
-              <Star />
-            </div>
+            {free ? (
+              <span className="kids-picture" aria-hidden="true">{clues[goal][0]}</span>
+            ) : (
+              <div className="kids-prize" aria-hidden="true">
+                <Star />
+                <span>{clues[goal][0]}</span>
+                <Star />
+              </div>
+            )}
             <h2>You made {goal}!</h2>
-            <p>{fresh ? "New sticker in your book!" : "You solved every clue!"}</p>
+            <p>{winMessage()}</p>
             <button className="primary" onClick={more}>
-              Next puzzle <ArrowRight />
+              {free ? "Next puzzle" : "Try Free play"} <ArrowRight />
             </button>
             <button className="kids-hint" onClick={() => show({ ...round, step: 0 })}>
               <RotateCcw /> Play again

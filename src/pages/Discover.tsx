@@ -104,7 +104,7 @@ function Rules() {
         <p>
           In <Link className="guide-link" reloadDocument to="/kids">Morph Chain Kids</Link>, solve a riddle
           by swapping the marked letter. Pick from three letters to make the word in the picture.
-          Finish a chain to earn one of 60 stickers. Hints and extra tries are free.
+          Choose Today and solve the daily puzzle to earn one of 60 stickers. Free play and replays don’t add stickers. Hints and extra tries are free.
         </p>
         <h3>Four letters, five letters and Hard mode</h3>
         <p>

@@ -1,6 +1,15 @@
 import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft, Cloud, CloudOff, Moon, Settings, Sun, Trophy, UserRound, Volume2, VolumeX } from "lucide-react";
 
+// Changing modes reloads the document so Kids never inherits an account session.
+export function KidsToggle({ active = false }: { active?: boolean }) {
+  return <button role="switch" aria-checked={active} aria-label="Kids mode" className="kids-toggle"
+    title={active ? "Return to Morph Games" : "Play Morph Chain Kids"}
+    onClick={() => window.location.assign(active ? "/" : "/kids")}>
+    {active ? "Kids mode" : "Kids"} <i aria-hidden="true" />
+  </button>;
+}
+
 export function Header({ dark, sound, onDark, onSound, onStats, onSettings, onAccount, signedIn, waiting }: {
   onAccount: () => void; signedIn: boolean; waiting: boolean;
   dark: boolean; sound: boolean; onDark: () => void; onSound: () => void; onStats: () => void; onSettings: () => void;
@@ -14,10 +23,7 @@ export function Header({ dark, sound, onDark, onSound, onStats, onSettings, onAc
         {!home && !kids && <ArrowLeft className="back" />}
         <img src="/morph.svg" width="46" height="40" alt="" />MORPH
       </Link>
-      {(home || kids) && <button role="switch" aria-checked={kids} aria-label="Kids mode"
-        className="kids-toggle" onClick={() => window.location.assign(kids ? "/" : "/kids")}>
-        Kids <i aria-hidden="true" />
-      </button>}
+      {kids && <KidsToggle active />}
       <div className="tools">
         {!kids && <button className={"tool player-button" + (signedIn ? " connected" : "")} onClick={onAccount}
           aria-label={signedIn ? "Your account" : "Sign in or create account"} aria-haspopup="dialog">

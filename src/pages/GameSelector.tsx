@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, CircleHelp, Clock3, Play, Star, Trophy, Users, Share2, History, BookOpen } from "lucide-react";
 import { nextResetTime } from "@/lib/dateUtils";
+import { KidsToggle } from "@/components/play/Header";
 import { CoverArt } from "@/components/play/CoverArt";
 import type { Game, PlayProps } from "@/components/play/Club";
 import { loadGameState } from "@/lib/storage";
@@ -92,6 +93,7 @@ export default function GameSelector({ day, number, help }: PlayProps) {
       <Link to="/share"><Share2/>Share</Link>
       <Link to="/how-to-play"><BookOpen/>Guide</Link>
       <Link to="/strategy" className="wide-link">Strategy</Link>
+      <KidsToggle />
     </nav>
   </main>;
 }

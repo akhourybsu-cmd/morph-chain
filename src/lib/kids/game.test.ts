@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { calendar, practice, puzzle, question } from "./game";
 import { clues, friends, stickerPages, type Word } from "./words";
-import { collect, kidsKey, newFreePlay, openPuzzle, remember, resume, stickerBook } from "./save";
+import { collectDailySticker, kidsKey, newFreePlay, openPuzzle, remember, resume, stickerBook } from "./save";
 import { metadata, pagePath } from "../searchPages";
 
 const day = "2026-12-26";
@@ -95,7 +95,7 @@ describe("Picture ladders", () => {
     expect(puzzle(day, practice.length + 1)).toEqual(puzzle(day, 1));
   });
 
-  it("rotates all stickers in free play starting after today's sticker", () => {
+  it("rotates free play goal words starting after today's goal", () => {
     for (let i = 0; i < 365; i++) {
       const date = dateAt(i);
       const goals = friends.map((_, n) => puzzle(date, n + 1).trail.slice(-1)[0]);
@@ -126,11 +126,12 @@ describe("Device sticker book", () => {
     expect(another.step).toBe(0);
     remember(another);
     expect(openPuzzle(day, false)).toEqual(today);
-    collect("CAT");
-    collect("CAT");
-    collect("LID");
+    expect(collectDailySticker(today)).toBe(false);
+    const solved = { ...today, step: today.trail.length - 1 };
+    expect(collectDailySticker(solved)).toBe(true);
+    expect(collectDailySticker(solved)).toBe(false);
     expect(resume("2026-12-27")).toMatchObject({ step: 0, index: 0 });
-    expect(stickerBook()).toEqual(["CAT"]);
+    expect(stickerBook()).toEqual(["DOG"]);
     for (let i = 0; i < localStorage.length; i++) expect(localStorage.key(i)).toMatch(/^morph\.kids\./);
   });
 
@@ -146,8 +147,29 @@ describe("Device sticker book", () => {
     remember(next);
     expect(resume(day)).toMatchObject(puzzle(day, 2));
     expect(stickerBook()).toEqual(["DOG"]);
-    expect(collect("CAR")).toEqual(["DOG", "CAR"]);
-    expect(collect("DOG")).toEqual(["DOG", "CAR"]);
+    expect(collectDailySticker({ ...old, step: old.trail.length - 1 })).toBe(false);
+    expect(stickerBook()).toEqual(["DOG"]);
+  });
+
+  it("rejects all practice wins, even a chain that ends on today's sticker", () => {
+    const daily = openPuzzle(day, false);
+    for (let index = 1; index <= practice.length; index++) {
+      const free = { ...daily, ...puzzle(day, index), index };
+      const solved = { ...free, step: free.trail.length - 1 };
+      if (collectDailySticker(solved)) throw Error("Free play awarded a sticker at " + index);
+    }
+    expect(collectDailySticker({ ...daily, index: 1, step: daily.trail.length - 1 })).toBe(false);
+    expect(collectDailySticker({ ...daily, day: "2026-12-27", step: daily.trail.length - 1 })).toBe(false);
+    expect(stickerBook()).toEqual([]);
+  });
+
+  it("makes all 60 stickers available through daily puzzles alone", () => {
+    for (let i = 0; i <= friends.length; i++) {
+      const date = new Date(Date.parse(day) + i * 86400000).toISOString().slice(0, 10);
+      const daily = openPuzzle(date, false);
+      expect(collectDailySticker({ ...daily, step: daily.trail.length - 1 })).toBe(i < friends.length);
+    }
+    expect(stickerBook()).toEqual(friends);
   });
 
   it("never renders words or arbitrary steps from damaged browser data", () => {

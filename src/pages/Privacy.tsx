@@ -29,7 +29,7 @@ export default function Help({ privacy = false }: { privacy?: boolean }) {
     </> : <>
       <p>For Morph Chain and Morph Grid. Use the question mark beside a game to try an example without spending a move.</p>
       <h2>Playing with kids</h2>
-      <p>Turn on the Kids switch at the top of the home screen. Turn it off to return to the regular games. Pick a letter to match each picture. Tap Hint for the answer or Free play for more puzzles. Kids stickers stay in this browser, separate from daily scores and badges.</p>
+      <p>On the home screen, turn on Kids in the row with Archive and Guide. To return, switch off Kids mode at the top of the screen. Pick a letter to match each picture. Tap Hint for the answer. Solve the daily puzzle under Today to earn a sticker. Free play and replays don’t add stickers. The sticker book stays in this browser.</p>
       <h2>Game settings</h2>
       <p>The gear opens sound, dark theme, extra tile cues and reduced motion. Your choices apply to both games in this browser.</p>
       <p>Set Hard mode on the Chain board before your first move or nudge. It requires a shorter route with every move. Changing it in practice leaves the daily setting alone.</p>

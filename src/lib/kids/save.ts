@@ -1,7 +1,7 @@
 import { localData } from "../localData";
 import { readLocal, saveLocal } from "../records";
 import { launchDay, originalFreePlay, puzzle } from "./game";
-import { friends, type Word } from "./words";
+import { friends } from "./words";
 
 // Only positions are stored. The words and choices are always rebuilt from
 // the reviewed deck. Daily and free play have separate, bounded slots.
@@ -50,7 +50,15 @@ export function newFreePlay(day: string) {
 
 // One flag per friend makes repeat wins and concurrent tabs harmless.
 export const stickerBook = () => friends.filter((word) => localData.getItem(kidsKey + word) === "1");
-export function collect(word: Word) {
-  if (friends.includes(word)) localData.setItem(kidsKey + word, "1");
-  return stickerBook();
+
+// Free play can end on the very same word as today's puzzle. Only the
+// completed daily chain can unlock its sticker, even after a replay.
+export function collectDailySticker({ day, index, step, trail }: Round): boolean {
+  if (index !== 0 || step !== trail.length - 1) return false;
+  const daily = puzzle(day).trail;
+  if (daily.length !== trail.length || daily.some((word, i) => word !== trail[i])) return false;
+  const key = kidsKey + daily[step];
+  if (localData.getItem(key) === "1") return false;
+  localData.setItem(key, "1");
+  return true;
 }
