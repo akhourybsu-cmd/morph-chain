@@ -3,6 +3,7 @@ import {
   ArrowRight,
   BookHeart,
   Check,
+  ChevronLeft,
   ChevronRight,
   Dice5,
   Lightbulb,
@@ -27,7 +28,7 @@ import {
   stickerBook,
   type Round,
 } from "@/lib/kids/save";
-import { clues, friends, type Word } from "@/lib/kids/words";
+import { clues, friends, stickerPages, type Word } from "@/lib/kids/words";
 import "../kids.css";
 
 function KidsCat() {
@@ -94,11 +95,24 @@ function Listen({ text, volume }: { text: string; volume: number }) {
   );
 }
 
-function StickerBook({ earned }: { earned: Word[] }) {
+function StickerBook({ earned, prize }: { earned: Word[]; prize?: Word }) {
   const book = useRef<HTMLDialogElement>(null);
+  const [page, setPage] = useState(0);
+  const { title, words } = stickerPages[page];
+  const count = words.filter((word) => earned.includes(word)).length;
+  function openBook() {
+    const first = stickerPages.findIndex((group) =>
+      prize ? group.words.includes(prize) : group.words.some((word) => !earned.includes(word)),
+    );
+    setPage(Math.max(first, 0));
+    book.current?.showModal();
+  }
+  function turnPage(by: number) {
+    setPage((page + by + stickerPages.length) % stickerPages.length);
+  }
   return (
     <>
-      <button className="open-book" aria-haspopup="dialog" onClick={() => book.current?.showModal()}>
+      <button className="open-book" aria-haspopup="dialog" onClick={openBook}>
         <BookHeart aria-hidden="true" /> Stickers{" "}
         <b>
           {earned.length}/{friends.length}
@@ -119,13 +133,22 @@ function StickerBook({ earned }: { earned: Word[] }) {
               <X />
             </button>
           </div>
-          <p>
-            {earned.length === friends.length
-              ? "You found every animal!"
-              : "Finish word chains to find all 12 animals."}
-          </p>
-          <ul>
-            {friends.map((word) => (
+          <div className="kids-book-nav">
+            <button className="tool" aria-label="Previous sticker page" onClick={() => turnPage(-1)}>
+              <ChevronLeft />
+            </button>
+            <div aria-live="polite" aria-atomic="true">
+              <h3>{title}</h3>
+              <span>
+                Page {page + 1} of {stickerPages.length} · {count}/{words.length} found
+              </span>
+            </div>
+            <button className="tool" aria-label="Next sticker page" onClick={() => turnPage(1)}>
+              <ChevronRight />
+            </button>
+          </div>
+          <ul aria-label={title}>
+            {words.map((word) => (
               <li key={word} className={earned.includes(word) ? "collected" : ""}>
                 {earned.includes(word) ? (
                   <>
@@ -138,6 +161,13 @@ function StickerBook({ earned }: { earned: Word[] }) {
               </li>
             ))}
           </ul>
+          <p className="kids-book-tip">
+            {earned.length === friends.length
+              ? "You found all " + friends.length + " stickers!"
+              : count === words.length
+                ? "You filled this page!"
+                : "Finish a chain to earn a sticker."}
+          </p>
           <p className="muted">
             {localData.isTemporary() ? "Stickers may only last in this tab." : "Saved in this browser."}
           </p>
@@ -173,7 +203,8 @@ function Riddle({
 }: Controls & { round: Round; onSolve: () => void; onSkip: () => void }) {
   const { step, trail } = round;
   const { word, next, position, answer, choices } = question(trail, step);
-  const [picture, clue] = clues[next];
+  const [picture] = clues[next];
+  const clue = round.riddles[step];
   const [misses, setMisses] = useState<string[]>([]);
   const [help, setHelp] = useState(false);
   const hint = help || misses.length === 2;
@@ -329,7 +360,7 @@ export default function Kids({ day, sound, volume }: Controls & { day: string })
             <Dice5 /> Free play
           </button>
         </div>
-        <StickerBook earned={stickers} />
+        <StickerBook earned={stickers} prize={finished ? goal : undefined} />
       </div>
       <section
         className="kids-board"
@@ -338,7 +369,7 @@ export default function Kids({ day, sound, volume }: Controls & { day: string })
         aria-label={
           finished
             ? `You made ${goal}!`
-            : `Picture word ladder. Your word is ${trail[step]}. ${clues[trail[step + 1]][1]}`
+            : `Picture word ladder. Your word is ${trail[step]}. ${round.riddles[step]}`
         }
       >
         <Trail {...round} />

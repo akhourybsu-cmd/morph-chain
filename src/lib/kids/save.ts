@@ -1,13 +1,13 @@
 import { localData } from "../localData";
 import { readLocal, saveLocal } from "../records";
-import { puzzle } from "./game";
+import { launchDay, originalFreePlay, puzzle } from "./game";
 import { friends, type Word } from "./words";
 
 // Only positions are stored. The words and choices are always rebuilt from
 // the reviewed deck. Daily and free play have separate, bounded slots.
 export const kidsKey = "morph.kids.v1.";
 const slot = (free: boolean) => kidsKey + (free ? "free" : "today");
-type Position = { day: string; index: number; step: number };
+type Position = { day: string; index: number; step: number; edition?: number };
 
 export function openPuzzle(day: string, free: boolean) {
   const saved = readLocal<Position>(slot(free));
@@ -17,7 +17,9 @@ export function openPuzzle(day: string, free: boolean) {
     : current && Number.isSafeInteger(saved.index) && saved.index > 0 && saved.index < 1e9
       ? saved.index
       : 1;
-  const trail = puzzle(day, index);
+  const original =
+    day === launchDay && current && index > 0 && saved.index === index && (saved.edition ?? 1) === 1;
+  const { trail, riddles } = original ? originalFreePlay(index) : puzzle(day, index);
   const step =
     current &&
     saved.index === index &&
@@ -26,13 +28,13 @@ export function openPuzzle(day: string, free: boolean) {
     saved.step < trail.length
       ? saved.step
       : 0;
-  return { day, index, trail, step };
+  return { day, index, trail, riddles, step, edition: original ? 1 : 2 };
 }
 
 export type Round = ReturnType<typeof openPuzzle>;
 
-export function remember({ day, index, step }: Round) {
-  saveLocal(slot(index > 0), { day, index, step });
+export function remember({ day, index, step, edition }: Round) {
+  saveLocal(slot(index > 0), { day, index, step, edition });
   saveLocal(kidsKey + "mode", index ? day : null);
 }
 
@@ -43,7 +45,7 @@ export function resume(day: string) {
 export function newFreePlay(day: string) {
   const old = openPuzzle(day, true);
   const index = old.index >= 999999999 ? 1 : old.index + 1;
-  return { day, index, trail: puzzle(day, index), step: 0 };
+  return { day, index, ...puzzle(day, index), step: 0, edition: 2 };
 }
 
 // One flag per friend makes repeat wins and concurrent tabs harmless.

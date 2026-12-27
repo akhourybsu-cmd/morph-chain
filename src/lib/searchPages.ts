@@ -18,7 +18,7 @@ export const pages: Record<string, Page> = {
     title: "Morph Chain Kids – Free Picture Word Ladders",
     heading: "Morph Chain Kids",
     summary:
-      "Solve three-letter word ladders with pictures and riddles. Try a daily puzzle or free play, get hints and collect animal stickers. No timer or sign-in.",
+      "Solve three-letter word ladders with pictures and riddles. Try a daily puzzle or free play, get hints and collect 60 stickers. No timer or sign-in.",
     art: "chain",
   },
   "/grid": {
